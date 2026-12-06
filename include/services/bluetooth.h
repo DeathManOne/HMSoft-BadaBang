@@ -43,7 +43,7 @@ namespace services::bluetooth {
      * @param handler Impact callback invoked by receive(), or nullptr to suppress dispatch.
      */
     void begin(HitHandler handler);
-    /** @return True when the BLE client reports an active link outside a pending reconnect attempt. */
+    /** @return True when the BLE link is active and the target subscription was confirmed. */
     bool isConnected();
     /**
      * @return True after a valid target frame has been decoded. A connection attempt or manual disconnect resets the flag.
@@ -55,8 +55,11 @@ namespace services::bluetooth {
      * @note A target rearms after 500 ms without a valid message from that target.
      */
     unsigned targetRearmingMask();
-    /** @brief Drains queued BLE events and dispatches accepted impacts in the application loop. */
-    void receive();
+    /**
+     * @brief Drains queued target notifications and dispatches accepted impacts.
+     * @param onLoss Callback for missing or incomplete target notifications, or nullptr.
+     */
+    void receive(void (*onLoss)());
     /** @return True when automatic reconnection is enabled, permitted and due while disconnected. */
     bool autoReconnectDue();
     /** @brief Runs a blocking scan and replaces the previous results. */
@@ -66,7 +69,7 @@ namespace services::bluetooth {
     /**
      * @brief Runs a blocking connection attempt and remembers the peripheral on success.
      * @param selection One-based index in the scan results.
-     * @return True when the BLE link was established, even if saving the address in NVS failed.
+     * @return True when the target subscription was confirmed, even if saving the address in NVS failed.
      */
     bool connectScanned(unsigned long selection);
     /** @brief State or completion result of a background reconnect attempt. */

@@ -115,13 +115,16 @@ namespace services::gameplay {
         unsigned touchedMask = 0;
         /** @brief Number of distinct targets hit. */
         int count = 0;
-        /** @brief Whether two decoded impacts have provided an interval. */
+        /** @brief Whether two successive hits have provided an interval since the last BLE loss. */
         bool hasInterval = false;
         /** @brief Most recent interval between successive decoded impacts, in milliseconds. */
         unsigned long intervalMs = 0;
         /** @brief Whether the active passage has exceeded its all-hit history limit. */
         bool intervalsTruncated = false;
-        /** @brief Most recent interval between new targets, in milliseconds. Available from count >= 2. */
+        bool bleDataLost = false;
+        /** @brief Whether two first hits have provided an interval since the last BLE loss. */
+        bool hasDistinctInterval = false;
+        /** @brief Most recent interval between new targets, in milliseconds. */
         unsigned long distinctMs = 0;
         /** @brief Whether all targets were hit in the current player's passage. */
         bool complete = false;
@@ -180,4 +183,5 @@ namespace services::gameplay {
      * current passage, and events older than the last accepted hit are rejected.
      */
     bool recordHit(int target, unsigned long timeMs);
+    bool recordBleLoss();
 }

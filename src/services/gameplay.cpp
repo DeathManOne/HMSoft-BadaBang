@@ -46,6 +46,8 @@ namespace {
     unsigned long gameStartMs = 0;
     unsigned long previousGameHitMs = 0;
     unsigned long previousDistinctHitMs = 0;
+    bool hasPreviousGameHit = false;
+    bool hasPreviousDistinctHit = false;
     gameplay::Snapshot state;
     unsigned roundCount = 1;
     std::vector<gameplay::Participant> participants;
@@ -164,6 +166,8 @@ void gameplay::start() {
     passageIntervalLimit = std::min(GAME_INTERVAL_BUDGET / passages, archiveIntervals);
     passageIntervalsMs.clear();
     passageDistinctIntervalsMs.clear();
+    hasPreviousGameHit = false;
+    hasPreviousDistinctHit = false;
     gameStartMs = millis();
     activeGame.reset(new gameMode01(COUNT_TARGET));
 }
@@ -176,6 +180,18 @@ bool gameplay::cancel() {
     return true;
 }
 
+bool gameplay::recordBleLoss() {
+    if (!activeGame) { return false; }
+    const bool displayChanged = !state.bleDataLost || state.hasInterval || state.hasDistinctInterval;
+    state.bleDataLost = true;
+    state.intervalsTruncated = true;
+    state.hasInterval = false;
+    state.hasDistinctInterval = false;
+    hasPreviousGameHit = false;
+    hasPreviousDistinctHit = false;
+    return displayChanged;
+}
+
 bool gameplay::recordHit(int target, unsigned long timeMs) {
     if (!activeGame || target < 1 || target > COUNT_TARGET) { return false; }
     const unsigned long elapsedMs = timeMs - gameStartMs;
@@ -184,7 +200,7 @@ bool gameplay::recordHit(int target, unsigned long timeMs) {
 
     const int player = activeGame->getCurrentPlayerPosition();
     const int previousCount = activeGame->countPlayerTargets(player);
-    if (previousCount > 0) {
+    if (hasPreviousGameHit) {
         state.hasInterval = true;
         state.intervalMs = timeMs - previousGameHitMs;
         if (passageIntervalsMs.size() < passageIntervalLimit) {
@@ -194,17 +210,20 @@ bool gameplay::recordHit(int target, unsigned long timeMs) {
         }
     }
     previousGameHitMs = timeMs;
+    hasPreviousGameHit = true;
 
     activeGame->targetTouched(player, target);
     const int count = activeGame->countPlayerTargets(player);
     if (count != previousCount) {
-        if (previousCount > 0) {
+        if (hasPreviousDistinctHit) {
+            state.hasDistinctInterval = true;
             state.distinctMs = timeMs - previousDistinctHitMs;
             passageDistinctIntervalsMs.push_back(state.distinctMs);
         }
         state.count = count;
         state.touchedMask |= 1U << (target - 1);
         previousDistinctHitMs = timeMs;
+        hasPreviousDistinctHit = true;
         if (activeGame->isOver()) {
             state.complete = true;
             state.totalMs = elapsedMs;

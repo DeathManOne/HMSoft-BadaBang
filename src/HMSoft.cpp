@@ -37,6 +37,10 @@ namespace HMSoft {
     namespace {
         bool manualReconnect = false;
 
+        void recordBleInterruption() {
+            if (gameplay::recordBleLoss()) { display::invalidate(); }
+        }
+
         void archiveGame() {
             const auto& state = gameplay::snapshot();
             if (!state.gameComplete() || state.archiveStatus == gameplay::ArchiveStatus::Saved) { return; }
@@ -85,8 +89,12 @@ namespace HMSoft {
                 manualReconnect = false;
             }
         }
-        bluetooth::receive();
-        display::update(gameplay::snapshot(), bluetooth::isConnected(), gameplay::isRunning());
+        bluetooth::receive(recordBleInterruption);
+        static bool wasConnected = false;
+        const bool connected = bluetooth::isConnected();
+        if (wasConnected && !connected) { recordBleInterruption(); }
+        wasConnected = connected;
+        display::update(gameplay::snapshot(), connected, gameplay::isRunning());
         const auto action = display::handleTouch(gameplay::isRunning());
         core::boot::confirmFirmwareStartup();
         switch (action) {

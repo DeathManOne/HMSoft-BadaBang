@@ -41,6 +41,7 @@ namespace {
     constexpr size_t MAX_PLAYER_FILE_BYTES = 16U * 1024U;
     constexpr char GAMES_TEMP[] = FILE_GAMES ".tmp";
     constexpr char GAMES_BACKUP[] = FILE_GAMES ".bak";
+    constexpr char EMPTY_GAME_HISTORY[] = "{\"games\":[]}";
     constexpr char WEAPONS_TEMP[] = FILE_WEAPONS ".tmp";
     constexpr char WEAPONS_BACKUP[] = FILE_WEAPONS ".bak";
     SPIClass sdSpi(HSPI);
@@ -74,6 +75,12 @@ namespace {
 
     bool readGameFile(FileBuffer& buffer) {
         return card->fileRead(FILE_GAMES, readFileChunk, &buffer) && !buffer.rejected;
+    }
+
+    bool verifyEmptyGameHistory() {
+        FileBuffer buffer;
+        buffer.limit = sizeof(EMPTY_GAME_HISTORY) - 1;
+        return readGameFile(buffer) && buffer.text == EMPTY_GAME_HISTORY;
     }
 
     services::gameplay::ArchiveStatus archiveCapacityStatus(
@@ -387,10 +394,10 @@ bool storage::clearPlayers() {
 
 bool storage::clearGameHistory() {
     if (cardStatus == Status::Unavailable || !restoreBackup(FILE_GAMES, GAMES_BACKUP)) { return false; }
-    if (!writeCatalog("{\"games\":[]}", card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP)) {
+    if (!writeCatalog(EMPTY_GAME_HISTORY, card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP)) {
         return false;
     }
-    return card->fileDelete(GAMES_BACKUP);
+    return card->fileDelete(GAMES_BACKUP) && verifyEmptyGameHistory();
 }
 
 bool storage::gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes) {
@@ -426,6 +433,13 @@ storage::ClearStatisticsResult storage::clearStatistics() {
     if (weaponsChanged && !writeCatalog(weaponFile.text, true, FILE_WEAPONS, WEAPONS_TEMP, WEAPONS_BACKUP)) {
         return ClearStatisticsResult::WeaponsFailed;
     }
-    return writeCatalog("{\"games\":[]}", card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP)
-        ? ClearStatisticsResult::Cleared : ClearStatisticsResult::HistoryFailed;
+    if (!writeCatalog(EMPTY_GAME_HISTORY, card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP)) {
+        return ClearStatisticsResult::HistoryFailed;
+    }
+
+    bool cleaned = true;
+    for (const char* path : {PLAYERS_BACKUP, WEAPONS_BACKUP, GAMES_BACKUP, PLAYERS_TEMP, WEAPONS_TEMP, GAMES_TEMP}) {
+        if (!card->fileDelete(path)) { cleaned = false; }
+    }
+    return cleaned && verifyEmptyGameHistory() ? ClearStatisticsResult::Cleared : ClearStatisticsResult::CleanupFailed;
 }

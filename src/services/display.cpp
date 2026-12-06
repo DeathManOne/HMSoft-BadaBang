@@ -189,6 +189,8 @@ namespace {
                     case storage::ClearStatisticsResult::PlayersFailed: return "Player counter reset failed";
                     case storage::ClearStatisticsResult::WeaponsFailed: return "Player counts reset. Weapon reset failed.";
                     case storage::ClearStatisticsResult::HistoryFailed: return "Counts reset. History erase failed.";
+                    case storage::ClearStatisticsResult::CleanupFailed:
+                        return "Stats cleared. SD cleanup incomplete.";
                 }
                 break;
         }

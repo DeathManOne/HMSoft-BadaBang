@@ -49,7 +49,9 @@ The first hit on each target advances the score. Each player completes one passa
 - **Latest interval** measures the time between the two most recent hits, including hits on targets already counted.
 - **Distinct-target interval** measures the time between the two most recent hits that advanced the score.
 
-Mode 01 supports up to 310 passages per game, calculated as players multiplied by rounds. HMSoft divides up to 4,096 saved all-hit intervals across the passages and reduces the allowance when needed to fit the game in an empty 64 KiB archive. When a passage reaches its limit, the live interval keeps updating and the passage details show **All hits (partial)**. The total time and first-hit intervals remain complete.
+Mode 01 supports up to 310 passages per game, calculated as players multiplied by rounds. HMSoft divides up to 4,096 saved all-hit intervals across the passages and reduces the allowance when needed to fit the game in an empty 64 KiB archive. When a passage reaches its limit, the live interval keeps updating and the passage details show **All hits (partial)**. The recording limit does not affect the total time or first-hit intervals.
+
+If the BLE link drops or a target notification is lost or incomplete, the game screen displays **Latest interval (BLE interrupted)**. Each interval waits for two fresh events of its own type. The total timer continues and the saved passage is marked **All hits (partial)**.
 
 The touchscreen separates seconds and milliseconds with a spaced decimal point, such as `1 . 545 sec`. During play, the TFT redraws the values and target indicators that change. **Cancel game** abandons the current game and returns to the first passage of the same setup. Round counters already saved to SD remain recorded.
 
@@ -92,9 +94,9 @@ Despite its historical name, `count_game_played` counts completed rounds. At the
 
 Archived passages with player ID `0` use the `guest` flag to distinguish guests from registered players with that ID. Earlier ID `0` entries without the flag are treated as guest passages.
 
-**Clear history** empties the game archive and removes its `.bak` copy while preserving both catalogue counters. **Clear all statistics** empties the game archive and zeroes both catalogue counters.
+**Clear history** empties the game archive and removes its `.bak` copy while preserving both catalogue counters. **Clear all statistics** empties the game archive and zeroes both catalogue counters, then removes any `.bak` and `.tmp` files for the three data files.
 
-The statistics reset writes each file separately. If a write fails, the confirmation screen identifies the failed step and any counter resets already saved. You can retry from the same screen.
+The statistics reset writes each file separately. If a write fails, the confirmation screen identifies the failed step and any counter resets already saved. After either history or statistics are cleared, HMSoft reads back the empty archive before reporting success. **Stats cleared. SD cleanup incomplete.** appears if the statistics reset cannot remove a leftover file or verify the empty archive. You can retry from the same screen.
 
 ---
 
@@ -183,7 +185,7 @@ Headers are in `include/`, and their implementations are in `src/`.
 | BLE | [Bluetooth](https://github.com/DeathManOne/Bluetooth) | 2.0.0 |
 | Display and touch | [ST7796 MSP4020/MSP4021](https://github.com/DeathManOne/Screen-4inch-320x480-ST7796---MSP4020-and-MSP4021) | 1.5.0 |
 | SD card | [SDCard](https://github.com/DeathManOne/SDCard) | 2.1.0 |
-| Wi-Fi, HTTPS, and OTA | Arduino ESP32 core and ESP-IDF OTA APIs | Provided by the PlatformIO environment |
+| Wi-Fi, HTTPS, and OTA | Arduino ESP32 core and ESP-IDF OTA APIs | Provided by PlatformIO Espressif 32 7.0.1 |
 
 ---
 
@@ -239,7 +241,7 @@ The [Basic sketch](examples/Basic/Basic.ino) shows how to call `HMSoft::setup()`
 
 1. If no calibration is stored, the touchscreen starts calibration automatically. Tap each point as it appears. The calibration is saved in non-volatile storage (NVS).
 2. Turn on the HMSoft target unit. From the home screen, tap **Connect Bluetooth** to scan. Use **Next** to browse the results and **Connect** to select HMSoft. Once connected, the home screen offers **Disconnect Bluetooth**.
-   The home screen shows **Target signal received** after the first valid hit message on that connection.
+   HMSoft confirms the subscription to the target characteristic `FFE1` before saving the device or allowing play. The home screen shows **Target signal received** after the first valid hit message on that connection.
 3. Tap **Play** to configure Mode 01. Set the number of players and rounds, then select the players in the order they will play. Solo play offers **Guest**. Use the weapon selector to choose a catalogue entry or **No weapon**.
 4. Tap **Continue**, then **Start**. Use **Next player** between players and **Next round** after everyone has played.
 

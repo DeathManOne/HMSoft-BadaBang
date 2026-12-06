@@ -90,10 +90,12 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
         tft.textCenterLeft(24, 168, 275, 34, "Distinct-target interval");
         tft.textCenterLeft(24, 202, 275, 34, "Total time");
     }
-    if (fullRedraw || gameDisplay.intervalsTruncated != previousState.intervalsTruncated) {
+    if (fullRedraw || gameDisplay.intervalsTruncated != previousState.intervalsTruncated ||
+        gameDisplay.bleDataLost != previousState.bleDataLost) {
         tft.rectFill(24, 134, 275, 34, background);
-        tft.textCenterLeft(24, 134, 275, 34, gameDisplay.intervalsTruncated
-            ? "Latest interval (history limited)" : "Latest interval");
+        const char* label = gameDisplay.bleDataLost ? "Latest interval (BLE interrupted)"
+            : gameDisplay.intervalsTruncated ? "Latest interval (history limited)" : "Latest interval";
+        tft.textCenterLeft(24, 134, 275, 34, label);
     }
     const bool showResults = gameDisplay.gameComplete() && touchReady && !running;
     if (fullRedraw || showResults != previousShowResults ||
@@ -124,10 +126,9 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
         (gameDisplay.hasInterval && gameDisplay.intervalMs != previousState.intervalMs)) {
         drawDuration(tft, 134, background, gameDisplay.hasInterval, gameDisplay.intervalMs);
     }
-    const bool distinctAvailable = gameDisplay.count >= 2;
-    if (fullRedraw || distinctAvailable != (previousState.count >= 2) ||
-        (distinctAvailable && gameDisplay.distinctMs != previousState.distinctMs)) {
-        drawDuration(tft, 168, background, distinctAvailable, gameDisplay.distinctMs);
+    if (fullRedraw || gameDisplay.hasDistinctInterval != previousState.hasDistinctInterval ||
+        (gameDisplay.hasDistinctInterval && gameDisplay.distinctMs != previousState.distinctMs)) {
+        drawDuration(tft, 168, background, gameDisplay.hasDistinctInterval, gameDisplay.distinctMs);
     }
     const bool totalAvailable = running || gameDisplay.complete;
     const unsigned long totalMs = running ? liveElapsedMs : gameDisplay.totalMs;

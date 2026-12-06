@@ -36,6 +36,7 @@
 - Removed unused game methods, legacy NVS functions, and text and JSON helpers.
 - Limited stored all-hit intervals to 4,096 per game, shared across passages. The TFT and SD history identify passages with partial interval records.
 - Limited Mode 01 to 310 passages per game and adjusted the interval budget so each supported setup fits an empty 64 KiB game archive.
+- Pinned the PlatformIO Espressif 32 platform to version 7.0.1.
 
 ### Fixed
 
@@ -47,6 +48,12 @@
 - Rejected weapon edits or round-counter updates when a field being changed appears more than once in the SD catalogue.
 - Rejected player edits, round-counter increments, and statistics resets when an affected field is duplicated.
 - Moved Bluetooth reconnection into a background task so the touchscreen and live timer can keep updating during an attempt.
+- Reset BLE frame assembly and interval timing when a target notification is lost and marked affected passages as partial.
+- Reported each BLE notification gap once and reset both interval references when the BLE link drops during a passage.
+- Required a confirmed subscription to `FFE1` before saving a Bluetooth device or allowing play.
+- Rejected duplicate optional fields when reading archived passages.
+- Removed old SD backups and temporary files after clearing all statistics and reported cleanup failures.
+- Verified that the empty archive can be read from the SD card after clearing history or statistics.
 
 ### Documentation
 

@@ -158,10 +158,13 @@ namespace services::storage {
      */
     bool gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes);
     /** @brief Outcome of a statistics reset, including the first stage that failed. */
-    enum class ClearStatisticsResult { Cleared, Unavailable, InvalidCatalog, PlayersFailed, WeaponsFailed, HistoryFailed };
+    enum class ClearStatisticsResult {
+        Cleared, Unavailable, InvalidCatalog, PlayersFailed, WeaponsFailed, HistoryFailed, CleanupFailed
+    };
 
     /**
      * @brief Resets catalogue counters and empties the game archive while keeping catalogue entries.
+     * @note Backups and leftover temporary files are removed after the active files are updated.
      * @return The result and, on failure, the stage where processing stopped.
      * @note Files are updated separately. If a later write fails, earlier updates can remain saved.
      */

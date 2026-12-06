@@ -53,7 +53,17 @@ namespace {
                        std::vector<unsigned long>& intervals) {
         const char* begin = nullptr;
         const char* end = nullptr;
-        return !passage.valueRange(key, begin, end) || passage.visitUnsigned(key, appendInterval, &intervals);
+        bool duplicate = false;
+        const bool present = passage.valueRange(key, begin, end, &duplicate);
+        return !duplicate && (!present || passage.visitUnsigned(key, appendInterval, &intervals));
+    }
+
+    bool readOptionalFlag(const utilities::json::Reader& passage, const char* key, bool& value) {
+        const char* begin = nullptr;
+        const char* end = nullptr;
+        bool duplicate = false;
+        const bool present = passage.valueRange(key, begin, end, &duplicate);
+        return !duplicate && (!present || passage.boolean(key, value));
     }
 
     bool readPassage(const utilities::json::Reader& passage, void* context) {
@@ -62,11 +72,7 @@ namespace {
         if (!passage.unsignedInteger("player_id", id)) { return false; }
         if (id != query.playerId) { return true; }
         bool guest = id == 0;
-        const char* guestBegin = nullptr;
-        const char* guestEnd = nullptr;
-        if (passage.valueRange("guest", guestBegin, guestEnd) && !passage.boolean("guest", guest)) {
-            return false;
-        }
+        if (!readOptionalFlag(passage, "guest", guest)) { return false; }
         if (guest) { return true; }
         uint64_t totalMs = 0;
         auto& stats = query.stats;
@@ -84,13 +90,8 @@ namespace {
                 query.details.playerId = id;
                 query.details.round = static_cast<unsigned>(round);
                 query.details.totalMs = static_cast<unsigned long>(totalMs);
-                const char* truncatedBegin = nullptr;
-                const char* truncatedEnd = nullptr;
-                if (passage.valueRange("intervals_truncated", truncatedBegin, truncatedEnd) &&
-                    !passage.boolean("intervals_truncated", query.details.intervalsTruncated)) {
-                    return false;
-                }
-                query.found = readIntervals(passage, "intervals_ms", query.details.intervalsMs) &&
+                query.found = readOptionalFlag(passage, "intervals_truncated", query.details.intervalsTruncated) &&
+                              readIntervals(passage, "intervals_ms", query.details.intervalsMs) &&
                               readIntervals(passage, "distinct_intervals_ms", query.details.distinctIntervalsMs);
                 return query.found;
             }
