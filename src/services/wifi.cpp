@@ -58,13 +58,23 @@ void services::wifi::connect(const char* ssid, const char* password) {
     startConnection(pendingCredentials);
 }
 
-bool services::wifi::connectSaved() {
+std::string services::wifi::savedNetwork() {
+    nvs::WifiCredentials credentials;
+    return nvs::getWifiCredentials(credentials) ? std::string(credentials.ssid) : std::string{};
+}
+
+bool services::wifi::connectSaved(const char* expectedNetwork) {
     if (status == Status::Connecting) { return true; }
     nvs::WifiCredentials credentials;
-    if (!nvs::getWifiCredentials(credentials)) { return false; }
+    if (!nvs::getWifiCredentials(credentials) ||
+        (expectedNetwork && !text::equals(expectedNetwork, credentials.ssid))) { return false; }
     saveOnConnect = false;
     startConnection(credentials);
     return true;
+}
+
+void services::wifi::disconnect() {
+    if (WiFi.disconnect()) { status = Status::Offline; }
 }
 
 services::wifi::Status services::wifi::poll() {

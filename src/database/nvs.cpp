@@ -69,51 +69,15 @@ namespace {
         "tn_cya", "tn_cyb", "tn_cyc"
     };
 
-    // TOUCHSCREEN REVERSED
-    constexpr TouchCalibrationKeys TOUCH_REVERSED_KEYS {
-        "tr_ok",
-        "tr_sxy", "tr_ix",  "tr_iy",
-        "tr_cxa", "tr_cxb", "tr_cxc",
-        "tr_cya", "tr_cyb", "tr_cyc"
-    };
-
-    // GENERAL
-    constexpr const char* KEY_CALLSIGN          = "callsign";
-    constexpr const char* KEY_CALLSIGN_SUFFIX   = "callsign_suffix";
-    constexpr const char* KEY_TFT_ROTATION      = "tft_rotation";
-    constexpr const char* KEY_UNITS             = "units";
-    constexpr const char* KEY_COORDINATE_FORMAT = "coord_format";
-
-    constexpr const char* DEFAULT_CALLSIGN      = "SWL";
-    constexpr uint8_t DEFAULT_CALLSIGN_SUFFIX   = 0;
-    constexpr uint8_t DEFAULT_TFT_ROTATION      = 1;
-    constexpr uint8_t DEFAULT_UNITS             = 0;
-    constexpr uint8_t DEFAULT_COORDINATE_FORMAT = 1;
-
-    // BATTERY
-    constexpr const char* KEY_BATT_MINIMAL      = "batt_min";
-    constexpr const char* KEY_BATT_MAXIMAL      = "batt_max";
-    constexpr const char* KEY_BATT_RATIO_HIGH   = "batt_ratio_high";
-
-    constexpr float DEFAULT_BATT_MINIMAL        = 3.30f;
-    constexpr float DEFAULT_BATT_MAXIMAL        = 4.20f;
-    constexpr uint8_t DEFAULT_BATT_RATIO_HIGH   = 50;
-
     // WIFI
     constexpr const char* KEY_WIFI_SSID         = "wifi_ssid";
     constexpr const char* KEY_WIFI_PASSWORD     = "wifi_pass";
     constexpr const char* KEY_WIFI_CREDENTIALS  = "wifi_creds";
     constexpr const char* KEY_WIFI_BOOT_MODE    = "wifi_boot";
-    constexpr const char* KEY_WIFI_LAST_ENABLED = "wifi_last";
 
     constexpr const char* DEFAULT_WIFI_SSID     = "";
     constexpr const char* DEFAULT_WIFI_PASSWORD = "";
     constexpr uint8_t DEFAULT_WIFI_BOOT_MODE    = 0;
-    constexpr bool DEFAULT_WIFI_LAST_ENABLED    = false;
-
-    // OTA SELECTION
-    constexpr const char* KEY_OTA_TYPE = "ota_type";
-    constexpr const char* KEY_OTA_CODE = "ota_code";
 
     bool _getTouchCalibration(const TouchCalibrationKeys& keys, TouchCalibration& calibration) {
         if (!_ready && !nvs::begin())           { return false; }
@@ -155,22 +119,6 @@ namespace {
         return _prefs.putBool(keys.valid, true) > 0U;
     }
 
-    bool _resetTouchCalibration(const TouchCalibrationKeys& keys) {
-        if (!_ready && !nvs::begin()) { return false; }
-
-        _prefs.remove(keys.valid);
-        _prefs.remove(keys.swapXY);
-        _prefs.remove(keys.invertX);
-        _prefs.remove(keys.invertY);
-        _prefs.remove(keys.cxa);
-        _prefs.remove(keys.cxb);
-        _prefs.remove(keys.cxc);
-        _prefs.remove(keys.cya);
-        _prefs.remove(keys.cyb);
-        _prefs.remove(keys.cyc);
-
-        return true;
-    }
 }
 
 bool nvs::begin() {
@@ -238,160 +186,6 @@ bool nvs::setTouchCalibrationNormal(
     return _setTouchCalibration(TOUCH_NORMAL_KEYS, calibration);
 }
 
-bool nvs::resetTouchCalibrationNormal() {
-    return _resetTouchCalibration(TOUCH_NORMAL_KEYS);
-}
-
-bool nvs::getTouchCalibrationReversed(
-    bool& swapXY, bool& invertX, bool& invertY,
-    float& cxa,   float& cxb,    float& cxc,
-    float& cya,   float& cyb,    float& cyc
-) {
-    TouchCalibration calibration {};
-
-    if (!_getTouchCalibration(TOUCH_REVERSED_KEYS, calibration)) { return false; }
-
-    swapXY  = calibration.swapXY;
-    invertX = calibration.invertX;
-    invertY = calibration.invertY;
-    cxa     = calibration.cxa;
-    cxb     = calibration.cxb;
-    cxc     = calibration.cxc;
-    cya     = calibration.cya;
-    cyb     = calibration.cyb;
-    cyc     = calibration.cyc;
-
-    return true;
-}
-
-bool nvs::setTouchCalibrationReversed(
-    const bool swapXY, const bool invertX, const bool invertY,
-    const float cxa,   const float cxb,    const float cxc,
-    const float cya,   const float cyb,    const float cyc
-) {
-    TouchCalibration calibration {};
-    calibration.swapXY  = swapXY;
-    calibration.invertX = invertX;
-    calibration.invertY = invertY;
-    calibration.cxa     = cxa;
-    calibration.cxb     = cxb;
-    calibration.cxc     = cxc;
-    calibration.cya     = cya;
-    calibration.cyb     = cyb;
-    calibration.cyc     = cyc;
-
-    return _setTouchCalibration(TOUCH_REVERSED_KEYS, calibration);
-}
-
-bool nvs::resetTouchCalibrationReversed() {
-    return _resetTouchCalibration(TOUCH_REVERSED_KEYS);
-}
-
-float nvs::getBatteryMinimal() {
-    if (!_ready && !begin())
-        { return DEFAULT_BATT_MINIMAL; }
-    return _prefs.getFloat(KEY_BATT_MINIMAL,  DEFAULT_BATT_MINIMAL);
-}
-
-bool nvs::setBatteryMinimal(float voltage) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putFloat(KEY_BATT_MINIMAL, voltage) > 0;
-}
-
-float nvs::getBatteryMaximal() {
-    if (!_ready && !begin())
-        { return DEFAULT_BATT_MAXIMAL; }
-    return _prefs.getFloat(KEY_BATT_MAXIMAL,  DEFAULT_BATT_MAXIMAL);
-}
-
-bool nvs::setBatteryMaximal(float voltage) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putFloat(KEY_BATT_MAXIMAL, voltage) > 0;
-}
-
-uint8_t nvs::getBatteryRatioHigh() {
-    if (!_ready && !begin())
-        { return DEFAULT_BATT_RATIO_HIGH; }
-    return _prefs.getUChar(KEY_BATT_RATIO_HIGH, DEFAULT_BATT_RATIO_HIGH);
-}
-
-bool nvs::setBatteryRatioHigh(uint8_t ratio) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putUChar(KEY_BATT_RATIO_HIGH, ratio) > 0;
-}
-
-bool nvs::getCallsign(char* buffer, size_t size) {
-    if (!_ready && !begin())              { return false; }
-    if (buffer == nullptr || size == 0U)  { return false; }
-
-    const String value = _prefs.getString(KEY_CALLSIGN, DEFAULT_CALLSIGN);
-    return text::copy(buffer, size, value.c_str());
-}
-
-bool nvs::setCallsign(const char* callsign) {
-    if (!_ready && !begin()) { return false; }
-    if (callsign == nullptr) { return false; }
-    return _prefs.putString(KEY_CALLSIGN, callsign) > 0;
-}
-
-bool nvs::resetCallsign() {
-    if (!_ready && !begin())
-        { return false; }
-    _prefs.remove(KEY_CALLSIGN);
-    return true;
-}
-
-uint8_t nvs::getCallsignSuffix() {
-    if (!_ready && !begin())
-        { return DEFAULT_CALLSIGN_SUFFIX; }
-    return _prefs.getUChar(KEY_CALLSIGN_SUFFIX, DEFAULT_CALLSIGN_SUFFIX);
-}
-
-bool nvs::setCallsignSuffix(uint8_t suffix) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putUChar(KEY_CALLSIGN_SUFFIX, suffix) > 0;
-}
-
-uint8_t nvs::getTFTRotation() {
-    if (!_ready && !begin())
-        { return DEFAULT_TFT_ROTATION; }
-    return _prefs.getUChar(KEY_TFT_ROTATION, DEFAULT_TFT_ROTATION);
-}
-
-bool nvs::setTFTRotation(uint8_t rotation) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putUChar(KEY_TFT_ROTATION, rotation) > 0;
-}
-
-uint8_t nvs::getUnits() {
-    if (!_ready && !begin())
-        { return DEFAULT_UNITS; }
-    return _prefs.getUChar(KEY_UNITS, DEFAULT_UNITS);
-}
-
-bool nvs::setUnits(uint8_t units) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putUChar(KEY_UNITS, units) > 0;
-}
-
-uint8_t nvs::getCoordinateFormat() {
-    if (!_ready && !begin())
-        { return DEFAULT_COORDINATE_FORMAT; }
-    return _prefs.getUChar(KEY_COORDINATE_FORMAT, DEFAULT_COORDINATE_FORMAT);
-}
-
-bool nvs::setCoordinateFormat(uint8_t format) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putUChar(KEY_COORDINATE_FORMAT, format) > 0;
-}
-
 bool nvs::getWifiSSID(char* buffer, size_t size) {
     if (!_ready && !begin())  { return false; }
     if (!buffer || size == 0) { return false; }
@@ -424,43 +218,12 @@ bool nvs::setWifiCredentials(const WifiCredentials& credentials) {
     return _prefs.putBytes(KEY_WIFI_CREDENTIALS, &credentials, sizeof(credentials)) == sizeof(credentials);
 }
 
-bool nvs::setWifiSSID(const char* ssid) {
-    if (!_ready && !begin()) { return false; }
-    if (!ssid)               { return false; }
-    return (_prefs.putString(KEY_WIFI_SSID, ssid) > 0);
-}
-
-bool nvs::resetWifiSSID() {
-    if (!_ready && !begin())
-        { return false; }
-    _prefs.remove(KEY_WIFI_SSID);
-    return true;
-}
-
 bool nvs::getWifiPassword(char* buffer, size_t size) {
     if (!_ready && !begin())  { return false; }
     if (!buffer || size == 0) { return false; }
 
     const String value = _prefs.getString(KEY_WIFI_PASSWORD, DEFAULT_WIFI_PASSWORD);
     return text::copy(buffer, size, value.c_str());
-}
-
-bool nvs::setWifiPassword(const char* password) {
-    if (!_ready && !begin()) { return false; }
-    if (!password)           { return false; }
-
-    if (password[0] == '\0') {
-        _prefs.remove(KEY_WIFI_PASSWORD);
-        return true;
-    }
-    return (_prefs.putString(KEY_WIFI_PASSWORD, password) > 0);
-}
-
-bool nvs::resetWifiPassword() {
-    if (!_ready && !begin())
-        { return false; }
-    _prefs.remove(KEY_WIFI_PASSWORD);
-    return true;
 }
 
 uint8_t nvs::getWifiBootMode() {
@@ -473,62 +236,4 @@ bool nvs::setWifiBootMode(uint8_t mode) {
     if (!_ready && !begin())
         { return false; }
     return (_prefs.putUChar(KEY_WIFI_BOOT_MODE, mode) > 0);
-}
-
-bool nvs::getWifiLastEnabled() {
-    if (!_ready && !begin())
-        { return DEFAULT_WIFI_LAST_ENABLED; }
-    return _prefs.getBool(KEY_WIFI_LAST_ENABLED, DEFAULT_WIFI_LAST_ENABLED);
-}
-
-bool nvs::setWifiLastEnabled(bool enabled) {
-    if (!_ready && !begin())
-        { return false; }
-    return _prefs.putBool(KEY_WIFI_LAST_ENABLED, enabled) > 0U;
-}
-
-bool nvs::getOtaSelection(char* const type, const size_t typeSize, char* const code, const size_t codeSize) {
-    if (!_ready && !begin())                                                    { return false; }
-    if (type == nullptr || typeSize == 0U || code == nullptr || codeSize == 0U) { return false; }
-
-    const String storedType = _prefs.getString(KEY_OTA_TYPE, "");
-    const String storedCode = _prefs.getString(KEY_OTA_CODE, "");
-
-    if ((storedType != "SOTA" && storedType != "POTA") || storedCode.length() == 0U ||
-        storedType.length() >= typeSize                || storedCode.length() >= codeSize
-    ) { return false; }
-
-    return
-        text::copy(type, typeSize, storedType.c_str()) &&
-        text::copy(code, codeSize, storedCode.c_str());
-}
-
-bool nvs::setOtaSelection(const char* const type, const char* const code) {
-    if (!_ready && !begin()) { return false; }
-
-    if (type == nullptr || code == nullptr || code[0] == '\0' ||
-        (!text::equals(type, "SOTA") && !text::equals(type, "POTA"))
-    ) { return false; }
-
-    _prefs.remove(KEY_OTA_TYPE);
-    if (_prefs.isKey(KEY_OTA_TYPE)) { return false; }
-    if (_prefs.putString(KEY_OTA_CODE, code) == 0U) {
-        _prefs.remove(KEY_OTA_CODE);
-        return false;
-    }
-    if (_prefs.putString(KEY_OTA_TYPE, type) == 0U) {
-        _prefs.remove(KEY_OTA_TYPE);
-        _prefs.remove(KEY_OTA_CODE);
-        return false;
-    }
-    return true;
-}
-
-bool nvs::resetOtaSelection() {
-    if (!_ready && !begin()) { return false; }
-
-    _prefs.remove(KEY_OTA_TYPE);
-    _prefs.remove(KEY_OTA_CODE);
-
-    return !_prefs.isKey(KEY_OTA_TYPE) && !_prefs.isKey(KEY_OTA_CODE);
 }

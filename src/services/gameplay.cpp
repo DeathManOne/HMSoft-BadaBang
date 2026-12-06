@@ -124,8 +124,7 @@ void gameplay::start() {
     passageIntervalsMs.clear();
     passageDistinctIntervalsMs.clear();
     gameStartMs = millis();
-    activeGame.reset(new gameMode01(COUNT_TARGET, {state.playerName.empty() ? "Player" : state.playerName},
-                                   "", COUNT_TARGET));
+    activeGame.reset(new gameMode01(COUNT_TARGET));
 }
 
 bool gameplay::cancel() {

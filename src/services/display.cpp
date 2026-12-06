@@ -569,7 +569,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         return TouchAction::None;
     }
     if (activePage == Page::Wifi) {
-        switch (wifiScreen.handleTouch(*tft, x, y)) {
+        switch (wifiScreen.handleTouch(*tft, x, y, wifiStatus)) {
             case screens::Wifi::Action::Back:
                 checkFirmwareAfterWifi = false;
                 activePage = Page::Settings;
@@ -579,11 +579,16 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 invalidate();
                 break;
             case screens::Wifi::Action::Connect:
-                if (wifiStatus != wifi::Status::Connecting) {
+                if (wifiScreen.hasPasswordOverride() || !wifi::connectSaved(wifiScreen.network())) {
                     wifi::connect(wifiScreen.network(), wifiScreen.passphrase());
-                    wifiScreen.clearPassword();
-                    invalidate();
                 }
+                wifiScreen.clearPassword();
+                invalidate();
+                break;
+            case screens::Wifi::Action::Disconnect:
+                checkFirmwareAfterWifi = false;
+                wifi::disconnect();
+                invalidate();
                 break;
             case screens::Wifi::Action::None:
                 break;
@@ -655,7 +660,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 // Fall through.
             case screens::Settings::Action::ConfigureWifi:
                 settingsScreen.setDataStatus(nullptr);
-                wifiScreen.open();
+                wifiScreen.open(wifi::savedNetwork());
                 activePage = Page::Wifi;
                 invalidate();
                 return TouchAction::None;

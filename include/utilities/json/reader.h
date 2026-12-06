@@ -99,16 +99,6 @@ namespace utilities::json {
             bool valid() const;
 
             /**
-             * Reads a nested JSON object.
-             * The output Reader is modified only when the property exists
-             * and contains a valid object.
-             * @param key   Property name.
-             * @param value Reader receiving the nested object.
-             * @return `true` when the nested object was read successfully, otherwise `false`.
-             */
-            bool object(const char* key, Reader &value) const;
-
-            /**
              * Visits each element of a named array of objects in source order.
              * @param key Property name.
              * @param visitor Callback returning true to continue.

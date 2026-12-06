@@ -11,6 +11,8 @@
 - Mode 01 setup with configurable rounds, an optional equipment selection, and a guest option for solo play.
 - A three-page Settings screen for Bluetooth, calibration, SD controls, target testing, confirmed data deletion, Wi-Fi, and firmware updates.
 - Touchscreen Wi-Fi setup with credentials saved in NVS after a successful connection and optional automatic connection at startup.
+- The Wi-Fi screen displays the saved network after a restart and can reconnect with the saved credentials.
+- A Wi-Fi disconnect control that ends the current connection and preserves the saved network credentials.
 - HTTPS firmware update checks, a separate installation control, download progress, and size and SHA-256 verification before booting the new firmware.
 - A target test screen with per-target hit counts and rearm status, plus a connection indicator that distinguishes a BLE link from the first valid hit message.
 - SD card mounting and checks for the three data files at startup.
@@ -28,6 +30,10 @@
 - Organized the firmware into startup, BLE, gameplay, display, and settings modules, with separate touchscreen views.
 - Switched the TFT to partial refreshes so target indicators, timers, and controls update independently.
 - Formatted TFT durations as seconds with a spaced millisecond separator, such as `1 . 545 sec`.
+
+### Changed
+
+- Removed unused game methods, legacy NVS functions, and text and JSON helpers.
 
 ### Fixed
 

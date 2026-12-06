@@ -8,4 +8,3 @@ namespace HMSoft {
     /** @brief Processes BLE events and touchscreen input for one iteration. */
     void loop();
 }
-

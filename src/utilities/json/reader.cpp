@@ -503,18 +503,6 @@ bool Reader::valid() const {
     return _valid;
 }
 
-bool Reader::object(const char* const key, Reader& value) const {
-    const char* begin = nullptr;
-    const char* end   = nullptr;
-
-    if (!_findValue(key, begin, end)) { return false; }
-    Reader objectReader(begin, end);
-
-    if (!objectReader.valid())        { return false; }
-    value = objectReader;
-    return true;
-}
-
 bool Reader::visitObjects(const char* key, ObjectVisitor visitor, void* context,
                           const char** closingBracket) const {
     const char* cursor = nullptr;

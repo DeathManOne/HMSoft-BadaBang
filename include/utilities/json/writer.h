@@ -118,11 +118,5 @@ namespace utilities::json {
              * @return Generated JSON length, or zero until complete() returns `true`.
              */
             size_t length() const;
-
-            /**
-             * Returns the generated JSON string.
-             * @return Null-terminated generated JSON, or `nullptr` until complete() returns `true`.
-             */
-            const char* c_str() const;
     };
 }

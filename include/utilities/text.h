@@ -50,17 +50,6 @@ namespace utilities::text {
     bool isTerminated(const char* text, size_t capacity);
 
     /**
-     * @brief Checks whether a string begins with the supplied prefix.
-     *
-     * An empty prefix matches every valid string.
-     * A null string or prefix returns `false`.
-     * @param text   Null-terminated string to inspect.
-     * @param prefix Null-terminated prefix to match.
-     * @return `true` when the string begins with the complete prefix, otherwise `false`.
-     */
-    bool startsWith(const char* text, const char* prefix);
-
-    /**
      * @brief Compares two null-terminated strings.
      *
      * Two identical pointers, including two null pointers, are considered

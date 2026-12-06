@@ -3,7 +3,7 @@
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
- * 
+ *
  * This file is part of the HMSoft project.
  *
  * HMSoft is free software: you can redistribute it and/or modify
@@ -46,18 +46,6 @@ bool text::copy(char* const destination, const size_t destinationSize, const cha
 
 bool text::isTerminated(const char* const value, const size_t capacity) {
     return value != nullptr && capacity > 0U && std::memchr(value, '\0', capacity) != nullptr;
-}
-
-bool text::startsWith(const char* const value, const char* const prefix) {
-    if (value == nullptr || prefix == nullptr) { return false; }
-
-    size_t prefixIndex = 0U;
-    while (prefix[prefixIndex] != '\0') {
-        if (value[prefixIndex] == '\0' || value[prefixIndex] != prefix[prefixIndex])
-            { return false; }
-        ++prefixIndex;
-    }
-    return true;
 }
 
 bool text::equals(const char* const left, const char* const right) {

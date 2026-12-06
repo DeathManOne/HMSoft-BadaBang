@@ -245,7 +245,3 @@ bool Writer::complete() const {
 size_t Writer::length() const {
     return complete() ? _length : 0U;
 }
-
-const char* Writer::c_str() const {
-    return complete() && _buffer != nullptr ? _buffer : nullptr;
-}

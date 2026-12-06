@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 namespace services::wifi {
     enum class Status { Offline, Connecting, Connected, ConnectedSaveFailed, Failed };
 
@@ -7,6 +9,8 @@ namespace services::wifi {
     bool autoConnectEnabled();
     bool setAutoConnect(bool enabled);
     void connect(const char* ssid, const char* password);
-    bool connectSaved();
+    std::string savedNetwork();
+    bool connectSaved(const char* expectedNetwork = nullptr);
+    void disconnect();
     Status poll();
 }
