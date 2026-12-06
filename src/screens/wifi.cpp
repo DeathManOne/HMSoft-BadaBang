@@ -1,0 +1,89 @@
+#include "screens/wifi.h"
+#include "screens/headerButton.h"
+#include "screens/menuGrid.h"
+
+#include <MSP4021.h>
+#include <fonts/DejaVuSans_16.h>
+#include <fonts/DejaVuSans_Bold_24.h>
+
+namespace {
+    using screens::menuGrid::Cell;
+    constexpr Cell NETWORK{24, 94, 432, 45};
+    constexpr Cell PASSWORD{24, 151, 432, 45};
+    constexpr Cell CONNECT{24, 246, 432, 50};
+
+    void button(ST7796S::MSP4021& tft, const Cell& cell, const char* text) {
+        tft.rectFill(cell.x, cell.y, cell.width, cell.height, tft.rgb(40, 54, 72));
+        tft.textCenter(cell.x, cell.y, cell.width, cell.height, text);
+    }
+}
+
+void screens::Wifi::open() {
+    field = Field::None;
+    error = nullptr;
+}
+
+void screens::Wifi::draw(ST7796S::MSP4021& tft, services::wifi::Status status) {
+    if (field != Field::None) {
+        tft.KDraw(field == Field::Network ? "Wi-Fi network name" : "Wi-Fi password");
+        return;
+    }
+
+    using services::wifi::Status;
+    tft.fillScreen(tft.rgb(17, 26, 38));
+    tft.setTextColor(tft.rgb(245, 248, 252));
+    tft.setFont(ST7796S::DejaVuSans_Bold_24);
+    tft.textCenterLeft(24, 20, 260, 40, "Wi-Fi");
+    tft.setFont(ST7796S::DejaVuSans_16);
+    button(tft, {headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT}, "Back");
+    button(tft, NETWORK, ssid.empty() ? "Network name" : ssid.c_str());
+    button(tft, PASSWORD, password.empty() ? "Password (blank for open Wi-Fi)" : "Password entered");
+    if (status != Status::Connecting) { button(tft, CONNECT, "Connect"); }
+    const char* message = error;
+    if (!message) {
+        switch (status) {
+            case Status::Connecting: message = "Connecting..."; break;
+            case Status::Connected: message = "Connected"; break;
+            case Status::ConnectedSaveFailed: message = "Connected - could not save Wi-Fi settings"; break;
+            case Status::Failed: message = "Connection failed"; break;
+            case Status::Offline: message = "Wi-Fi disconnected"; break;
+        }
+    }
+    tft.textCenter(24, 204, 432, 35, message);
+}
+
+screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, int y) {
+    if (field != Field::None) {
+        if (!tft.KUpdate(x, y)) { return Action::None; }
+        const std::string value = tft.KRead();
+        tft.KSetText("");
+        if (field == Field::Network) {
+            if (value.size() <= 32) { ssid = value; }
+            else { error = "Network name must be at most 32 bytes"; }
+        } else {
+            if (value.size() <= 64) { password = value; }
+            else { error = "Password must be at most 64 bytes"; }
+        }
+        field = Field::None;
+        return Action::Redraw;
+    }
+    if (headerButton::contains(x, y)) {
+        clearPassword();
+        return Action::Back;
+    }
+    if (CONNECT.contains(x, y)) {
+        if (ssid.empty()) {
+            error = "Enter a network name";
+            return Action::Redraw;
+        }
+        error = nullptr;
+        return Action::Connect;
+    }
+    if (NETWORK.contains(x, y)) { field = Field::Network; }
+    else if (PASSWORD.contains(x, y)) { field = Field::Password; }
+    else { return Action::None; }
+
+    error = nullptr;
+    tft.KSetText(field == Field::Network ? ssid.c_str() : "");
+    return Action::Redraw;
+}

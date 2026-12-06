@@ -1,0 +1,75 @@
+#pragma once
+
+#include <string>
+
+namespace ST7796S { class MSP4021; }
+
+namespace screens {
+    /** @brief Renders the device settings and data management pages. */
+    class Settings final {
+        bool previousAutoConnect = false;
+        bool previousSaveFailed = false;
+        bool previousSdMounted = false;
+        const char* calibrationLabel = "Calibrate touchscreen";
+        const char* sdLabel = "Remount SD card";
+        const char* dataStatus = nullptr;
+        const char* updateStatus = nullptr;
+        bool updateAvailable = false;
+        bool updateDirty = false;
+        std::string archiveUsage;
+        bool statusDirty = false;
+        enum class Page { Device, Data, Updates };
+        Page page = Page::Device;
+        Page previousPage = Page::Device;
+
+    public:
+        /** @brief Navigation result or request for an operation on the current page. */
+        enum class Action { None, Home, PageChanged, ToggleAutoConnect, Calibrate, RemountSd, TestTargets,
+                            ClearWeapons, ClearPlayers, ClearHistory, ClearStats, FirmwareUpdate, ConfigureWifi,
+                            ToggleAutoWifi, InstallFirmware };
+
+        /**
+         * @brief Updates the calibration button label on the device page.
+         * @param label Text that must remain valid until replaced.
+         */
+        void setCalibrationStatus(const char* label);
+        /**
+         * @brief Updates the SD remount button label on the device page.
+         * @param label Text that must remain valid until replaced.
+         */
+        void setSdStatus(const char* label);
+        /**
+         * @brief Sets the data management message shown in place of archive usage.
+         * @param label Text that must remain valid until replaced, or nullptr to show archive usage.
+         */
+        void setDataStatus(const char* label) { dataStatus = label; updateDirty = true; }
+        void setUpdateStatus(const char* label, bool available) {
+            updateStatus = label;
+            updateDirty = true;
+            updateAvailable = available;
+        }
+        /**
+         * @brief Stores a copy of the archive usage label for the data management page.
+         * @param label Null-terminated text to display when no operation message is set.
+         */
+        void setArchiveUsage(const char* label) { archiveUsage = label; }
+        /**
+         * @brief Draws the active settings page and refreshes changed controls.
+         * @param tft Initialized display instance.
+         * @param autoConnect Whether automatic BLE connection is enabled.
+         * @param saveFailed Whether the last automatic connection setting write failed.
+         * @param sdMounted Whether the SD card is mounted.
+         * @param autoWifi Whether Wi-Fi connects automatically at startup.
+         * @param fullRedraw Whether to repaint the entire screen.
+         */
+        void draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveFailed, bool sdMounted,
+                  bool autoWifi, bool fullRedraw);
+        /**
+         * @brief Changes pages or identifies the control pressed on the active page.
+         * @param x Horizontal coordinate in pixels.
+         * @param y Vertical coordinate in pixels.
+         * @return The selected action, or Action::None when no enabled control was pressed.
+         */
+        Action handleTouch(int x, int y);
+    };
+}

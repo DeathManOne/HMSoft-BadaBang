@@ -1,0 +1,64 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace services::bluetooth {
+    /** @brief A peripheral found during the latest scan. */
+    struct ScanResult {
+        std::string address;
+        /** @brief Advertised name, which may be empty. */
+        std::string name;
+        /** @brief Received signal strength in dBm. */
+        int rssi;
+    };
+    /** @brief Handles a target number (1 to 4) and its BLE reception timestamp from millis(). */
+    using HitHandler = void (*)(int target, unsigned long timeMs);
+
+    /**
+     * @brief Initializes the BLE client and reloads the saved connection settings.
+     * @param handler Impact callback invoked by receive(), or nullptr to suppress dispatch.
+     */
+    void begin(HitHandler handler);
+    /** @return True while the BLE client reports an active link. */
+    bool isConnected();
+    /**
+     * @return True after a valid target frame has been decoded. A connection attempt or manual disconnect resets the flag.
+     * @note Check isConnected() separately to determine whether the link is still active.
+     */
+    bool hasTargetSignal();
+    /**
+     * @return One bit per target still within its rearm window, with target 1 in bit zero.
+     * @note A target rearms after 500 ms without a valid message from that target.
+     */
+    unsigned targetRearmingMask();
+    /** @brief Drains queued BLE events and dispatches accepted impacts in the application loop. */
+    void receive();
+    /** @return True when automatic reconnection is enabled, permitted and due while disconnected. */
+    bool autoReconnectDue();
+    /** @brief Runs a blocking scan and replaces the previous results. */
+    void scan();
+    /** @return The current scan results in discovery order. */
+    const std::vector<ScanResult>& scanResults();
+    /**
+     * @brief Runs a blocking connection attempt and remembers the peripheral on success.
+     * @param selection One-based index in the scan results.
+     * @return True when the BLE link was established, even if saving the address in NVS failed.
+     */
+    bool connectScanned(unsigned long selection);
+    /**
+     * @brief Attempts to reconnect to the last known peripheral.
+     * @return True when the client is already connected or the attempt establishes a link.
+     */
+    bool reconnect();
+    /** @brief Requests link closure and pauses automatic attempts until reconnect or a setting change. */
+    void disconnect();
+    /** @return True when the automatic connection setting is enabled, including when attempts are paused. */
+    bool autoConnectEnabled();
+    /**
+     * @brief Persists the automatic connection setting and clears the manual pause on success.
+     * @param enabled Whether automatic attempts should be enabled.
+     * @return True when the setting was saved and applied.
+     */
+    bool setAutoConnect(bool enabled);
+}

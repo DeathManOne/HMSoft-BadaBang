@@ -1,0 +1,60 @@
+#pragma once
+
+#include "services/gameplay.h"
+
+namespace ST7796S { class MSP4021; }
+
+namespace screens {
+    /** @brief Renders the final ranking, player round times and passage intervals. */
+    class GameResults final {
+        enum class View { Ranking, Rounds, Intervals };
+
+        std::vector<services::gameplay::PlayerResult> results;
+        std::size_t page = 0;
+        std::size_t selectedPlayer = 0;
+        std::size_t roundPage = 0;
+        std::size_t selectedRound = 0;
+        std::size_t intervalPage = 0;
+        View view = View::Ranking;
+        unsigned rounds = 0;
+        services::gameplay::ArchiveStatus archiveStatus = services::gameplay::ArchiveStatus::Pending;
+        bool pageDirty = false;
+        bool playerCounterSaveFailed = false;
+        bool weaponCounterSaveFailed = false;
+
+        void drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw) const;
+        void drawIntervals(ST7796S::MSP4021& tft, bool fullRedraw) const;
+        void drawArchiveStatus(ST7796S::MSP4021& tft) const;
+        const services::gameplay::PassageResult* selectedPassage() const;
+
+    public:
+        /** @brief Navigation result or request for an archive operation. */
+        enum class Action { None, Back, PageChanged, ViewChanged, RetryArchive, ClearHistory };
+        /**
+         * @brief Loads the completed game's ranking and opens its first page.
+         * @param state Final gameplay snapshot with round count and SD outcomes.
+         * @note Passage details require the game's results to remain in memory.
+         */
+        void open(const services::gameplay::Snapshot& state);
+        /**
+         * @brief Stores the latest archive status for the ranking.
+         * @param status Current archive write outcome.
+         * @return True when the status changed.
+         */
+        bool setArchiveStatus(services::gameplay::ArchiveStatus status);
+        /**
+         * @brief Draws the active view or updates its changed rows and archive message.
+         * @param tft Initialized display instance.
+         * @param fullRedraw Whether to repaint the entire screen, including after a view change.
+         * @param archiveChanged Whether the ranking's archive controls and message need refreshing.
+         */
+        void draw(ST7796S::MSP4021& tft, bool fullRedraw, bool archiveChanged);
+        /**
+         * @brief Handles page and view navigation or identifies an archive command.
+         * @param x Horizontal coordinate in pixels.
+         * @param y Vertical coordinate in pixels.
+         * @return The selected action, or Action::None when no enabled control was pressed.
+         */
+        Action handleTouch(int x, int y);
+    };
+}

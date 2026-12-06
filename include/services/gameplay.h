@@ -1,0 +1,148 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace services::gameplay {
+    /** @brief Maximum number of rounds accepted by configure(). */
+    constexpr unsigned MAX_ROUNDS = 9;
+
+    /** @brief A registered player in the configured turn order. */
+    struct Participant {
+        uint64_t id;
+        std::string name;
+    };
+
+    /** @brief The catalogue entry selected for the game. An empty name represents no selection. */
+    struct WeaponSelection {
+        std::string name;
+        /** @brief Zero-based index in the catalogue at the time of selection. */
+        std::size_t index = 0;
+        /** @brief Catalogue revision used to verify the entry before updating its round counter. */
+        unsigned catalogRevision = 0;
+    };
+
+    /** @brief Recorded timings for one completed passage. All durations are in milliseconds. */
+    struct PassageResult {
+        uint64_t playerId;
+        /** @brief One-based round number. */
+        unsigned round;
+        unsigned long totalMs;
+        /** @brief Intervals between accepted hits, including hits on previously counted targets. */
+        std::vector<unsigned long> intervalsMs;
+        /** @brief Intervals between the first hits on distinct targets. */
+        std::vector<unsigned long> distinctIntervalsMs;
+        /** @brief Whether the passage belongs to a guest. */
+        bool guest;
+    };
+
+    /**
+     * @return Completed passages in play order, grouped by round.
+     * @note Reconfiguration, cancellation and starting a new game clear the stored passages.
+     */
+    const std::vector<PassageResult>& passageResults();
+
+    /** @brief A player's time for one round, in milliseconds. */
+    struct RoundResult {
+        unsigned long totalMs;
+        /** @brief Zero-based index in passageResults(). */
+        std::size_t passageIndex;
+    };
+
+    /** @brief A player's final ranking and passage times. */
+    struct PlayerResult {
+        std::string name;
+        /** @brief One-based rank shared by players with equal total and best times. */
+        std::size_t rank = 0;
+        /** @brief Sum of the player's passage durations in milliseconds. */
+        uint64_t totalMs = 0;
+        /** @brief Shortest passage duration in milliseconds. */
+        unsigned long bestMs = 0;
+        std::vector<RoundResult> rounds;
+    };
+
+    /**
+     * @return Players ordered by total time, then by fastest passage. Returns an empty list until the game is complete.
+     * @note Players tied on both times remain in the configured turn order.
+     */
+    std::vector<PlayerResult> gameResults();
+
+    /** @brief Archive write outcome for the completed game. */
+    enum class ArchiveStatus { Pending, Saved, CardUnavailable, ReadFailed, InvalidHistory, Full, GameTooLarge, WriteFailed };
+
+    /** @brief Progress and timing values for the current or most recently completed passage. */
+    struct Snapshot {
+        std::string playerName;
+        std::string weaponName;
+        unsigned round = 1;
+        unsigned roundCount = 1;
+        unsigned player = 1;
+        unsigned playerCount = 1;
+        /** @brief One bit per distinct target hit, starting with target 1 in bit zero. */
+        unsigned touchedMask = 0;
+        /** @brief Number of distinct targets hit. */
+        int count = 0;
+        /** @brief Whether two decoded impacts have provided an interval. */
+        bool hasInterval = false;
+        /** @brief Most recent interval between successive decoded impacts, in milliseconds. */
+        unsigned long intervalMs = 0;
+        /** @brief Most recent interval between new targets, in milliseconds. Available from count >= 2. */
+        unsigned long distinctMs = 0;
+        /** @brief Whether all targets were hit in the current player's passage. */
+        bool complete = false;
+        /** @brief Archive status for the completed game. */
+        ArchiveStatus archiveStatus = ArchiveStatus::Pending;
+        /** @brief Whether a player counter write failed in any round of this game. */
+        bool playerCounterSaveFailed = false;
+        /** @brief Whether the selected weapon counter write failed in any round of this game. */
+        bool weaponCounterSaveFailed = false;
+        /** @brief Milliseconds from start to completion. Available when complete is true. */
+        unsigned long totalMs = 0;
+
+        /** @return True when the last player has finished the last round. */
+        bool gameComplete() const { return complete && player == playerCount && round == roundCount; }
+    };
+
+    /** @return True while a passage is actively being timed. */
+    bool isRunning();
+    /** @return Milliseconds since the current passage started, or zero when idle. */
+    unsigned long elapsedMs();
+    /** @return Read-only reference to the live game snapshot, updated on the application loop. */
+    const Snapshot& snapshot();
+    /**
+     * @brief Records an archive write outcome if the game is complete.
+     * @param result Outcome of the current attempt.
+     */
+    void setArchiveResult(ArchiveStatus result);
+    /**
+     * @brief Retains counter write failures for display at the end of the game.
+     * @param playersSaved Whether all applicable player counters were saved.
+     * @param weaponSaved Whether the applicable weapon counter was saved.
+     */
+    void recordCounterSaveResults(bool playersSaved, bool weaponSaved);
+    /**
+     * @brief Configures a game while idle.
+     * @param rounds Number of rounds from 1 to MAX_ROUNDS.
+     * @param players Participants in turn order, or an empty list for a solo guest.
+     * @param weapon Catalogue selection for the game, or an empty selection.
+     */
+    void configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {});
+    /** @return The catalogue selection currently configured for the game. */
+    const WeaponSelection& weapon();
+    /** @brief Starts the next passage, or starts a new game after the final passage. */
+    void start();
+    /**
+     * @brief Cancels an active passage and discards the in-memory results for its game.
+     * @return True if a running game was cancelled.
+     */
+    bool cancel();
+    /**
+     * @brief Records a decoded impact and updates the mode 01 timing values.
+     * @param target One-based target number in the configured range.
+     * @param timeMs Impact timestamp from millis().
+     * @return True if the running passage accepted the event. Invalid target numbers, timestamps outside the
+     * current passage, and events older than the last accepted hit are rejected.
+     */
+    bool recordHit(int target, unsigned long timeMs);
+}

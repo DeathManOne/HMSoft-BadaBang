@@ -1,0 +1,76 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace database::players {
+    /** @brief Player names from the editor. At least one of firstname and lastname must be present. */
+    struct Draft {
+        std::string firstname;
+        std::string lastname;
+        std::string surname; /**< Optional nickname. */
+    };
+
+    /** @brief A registered player loaded from the roster. */
+    struct Player {
+        uint64_t id;
+        std::string firstname;
+        std::string lastname;
+        std::string surname;
+        uint64_t countGamePlayed; /**< Number of completed rounds stored in count_game_played. */
+    };
+
+    /**
+     * @brief Reads active players and sorts them by last name, then first name.
+     * @param content Null-terminated roster JSON.
+     * @param players Output roster. Modified only on success.
+     * @return True when the roster is valid.
+     */
+    bool parse(const char* content, std::vector<Player>& players);
+    /**
+     * @param player Player to format.
+     * @return Last name followed by first name, with the nickname in parentheses when present.
+     */
+    std::string displayName(const Player& player);
+    /**
+     * @brief Adds a player with a new ID and a zero round counter.
+     * @param content Existing roster JSON to update.
+     * @param draft Names and optional nickname.
+     * @param players Output roster after successful validation of the update.
+     * @return True when the updated roster is valid.
+     */
+    bool append(std::string& content, const Draft& draft, std::vector<Player>& players);
+    /**
+     * @brief Increments the round counter of each specified player.
+     * @param content Roster JSON. Modified only on success.
+     * @param participantIds Unique registered player IDs for the completed round.
+     * @param players Output roster. Modified only on success.
+     * @return True when all requested counters were incremented.
+     */
+    bool incrementRoundCounts(std::string& content, const std::vector<uint64_t>& participantIds,
+                              std::vector<Player>& players);
+    /**
+     * @brief Replaces an active player entry with a deletion record that reserves its ID.
+     * @param content Roster JSON to update.
+     * @param id ID of the player to remove.
+     * @param players Output roster after successful validation of the update.
+     * @return True when the player was removed from the roster.
+     */
+    bool remove(std::string& content, uint64_t id, std::vector<Player>& players);
+    /**
+     * @brief Changes a player's names while preserving their ID and round counter.
+     * @param content Roster JSON to update.
+     * @param id ID of the player to edit.
+     * @param draft Replacement names and nickname.
+     * @param players Output roster after successful validation of the update.
+     * @return True when the updated roster is valid.
+     */
+    bool update(std::string& content, uint64_t id, const Draft& draft, std::vector<Player>& players);
+    /**
+     * @brief Clears active entries while retaining the highest positive ID for future allocations.
+     * @param content Roster JSON to update.
+     * @return True when the roster could be cleared.
+     */
+    bool clear(std::string& content);
+}
