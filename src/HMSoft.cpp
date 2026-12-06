@@ -45,7 +45,7 @@ namespace HMSoft {
             const auto& state = gameplay::snapshot();
             if (!state.gameComplete() || state.archiveStatus == gameplay::ArchiveStatus::Saved) { return; }
 
-            const auto result = storage::saveGame(gameplay::passageResults(), gameplay::weapon().name);
+            const auto result = storage::saveGame(gameplay::passageResults(), gameplay::weapon().name, state.mode);
             gameplay::setArchiveResult(result);
             display::invalidate();
         }

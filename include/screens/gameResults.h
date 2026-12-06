@@ -40,6 +40,7 @@ namespace screens {
         std::size_t intervalPage = 0;
         View view = View::Ranking;
         unsigned rounds = 0;
+        services::gameplay::Mode mode = services::gameplay::Mode::FreeOrder;
         services::gameplay::ArchiveStatus archiveStatus = services::gameplay::ArchiveStatus::Pending;
         bool pageDirty = false;
         bool playerCounterSaveFailed = false;

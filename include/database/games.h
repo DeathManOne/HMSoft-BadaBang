@@ -54,11 +54,12 @@ namespace database::games {
      * @param passages Completed passages in play order.
      * @param weaponName Selected catalogue label, or an empty string.
      * @param maxBytes Maximum size of the updated document in bytes.
+     * @param mode Mode written to the game entry.
      * @return Appended on success, Full when the game would fit an empty archive, GameTooLarge when it would
      * exceed the limit on its own, or Invalid when the document or input cannot be serialized.
      */
     AppendResult append(std::string& content, const std::vector<services::gameplay::PassageResult>& passages,
-                        const std::string& weaponName, std::size_t maxBytes);
+                        const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode);
     /**
      * @brief Computes timing statistics for a registered player from the archive.
      * @param content Archive text.

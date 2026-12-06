@@ -24,6 +24,7 @@
 #include "services/gameplay.h"
 #include "services/storage.h"
 #include "games/01.h"
+#include "games/02.h"
 
 #include <Arduino.h>
 #include <algorithm>
@@ -42,7 +43,8 @@ namespace {
     constexpr std::size_t ARCHIVE_PAYLOAD_BYTES = services::storage::MAX_GAME_FILE_BYTES - ARCHIVE_HEADER_BYTES;
     constexpr std::size_t MAX_GAME_PASSAGES =
         ARCHIVE_PAYLOAD_BYTES / (ARCHIVE_PASSAGE_BYTES + (COUNT_TARGET - 1) * INTERVAL_BYTES);
-    std::unique_ptr<gameMode01> activeGame;
+    std::unique_ptr<game> activeGame;
+    gameplay::Mode selectedMode = gameplay::Mode::FreeOrder;
     unsigned long gameStartMs = 0;
     unsigned long previousGameHitMs = 0;
     unsigned long previousDistinctHitMs = 0;
@@ -62,6 +64,7 @@ namespace {
         const bool playerCounterSaveFailed = continuing && state.playerCounterSaveFailed;
         const bool weaponCounterSaveFailed = continuing && state.weaponCounterSaveFailed;
         state = {};
+        state.mode = selectedMode;
         state.playerCounterSaveFailed = playerCounterSaveFailed;
         state.weaponCounterSaveFailed = weaponCounterSaveFailed;
         if (!participants.empty()) { state.playerName = participants[player - 1].name; }
@@ -138,11 +141,13 @@ bool gameplay::canConfigure(unsigned rounds, std::size_t players) {
     return rounds > 0 && rounds <= MAX_ROUNDS && players > 0 && players <= MAX_GAME_PASSAGES / rounds;
 }
 
-void gameplay::configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon) {
+void gameplay::configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon,
+                         Mode mode) {
     if (activeGame || !canConfigure(rounds, std::max<std::size_t>(1, players.size()))) { return; }
     roundCount = rounds;
     participants = players;
     selectedWeapon = weapon;
+    selectedMode = mode;
     completedPassages.clear();
     resetSnapshot();
 }
@@ -169,7 +174,8 @@ void gameplay::start() {
     hasPreviousGameHit = false;
     hasPreviousDistinctHit = false;
     gameStartMs = millis();
-    activeGame.reset(new gameMode01(COUNT_TARGET));
+    if (selectedMode == Mode::Ordered) { activeGame.reset(new gameMode02(COUNT_TARGET)); }
+    else { activeGame.reset(new gameMode01(COUNT_TARGET)); }
 }
 
 bool gameplay::cancel() {

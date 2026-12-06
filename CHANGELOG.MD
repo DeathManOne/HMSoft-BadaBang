@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Mode 02 requires hits in target order 1, 2, 3, 4. The touchscreen highlights the next target, and out-of-order hits are included in timing without advancing the sequence.
+
 ## [1.0.0] - Unreleased
 
 ### Added

@@ -84,11 +84,12 @@ namespace {
     }
 
     services::gameplay::ArchiveStatus archiveCapacityStatus(
-        FileBuffer& buffer, const std::vector<services::gameplay::PassageResult>& passages, const std::string& weaponName) {
+        FileBuffer& buffer, const std::vector<services::gameplay::PassageResult>& passages,
+        const std::string& weaponName, services::gameplay::Mode mode) {
         using services::gameplay::ArchiveStatus;
         using database::games::AppendResult;
         std::string().swap(buffer.text);
-        const auto result = database::games::append(buffer.text, passages, weaponName, buffer.limit);
+        const auto result = database::games::append(buffer.text, passages, weaponName, buffer.limit, mode);
         if (result == AppendResult::GameTooLarge) { return ArchiveStatus::GameTooLarge; }
         return result == AppendResult::Appended ? ArchiveStatus::Full : ArchiveStatus::InvalidHistory;
     }
@@ -281,7 +282,7 @@ bool storage::updatePlayer(uint64_t id, const database::players::Draft& draft) {
 }
 
 services::gameplay::ArchiveStatus storage::saveGame(const std::vector<gameplay::PassageResult>& passages,
-                                                   const std::string& weaponName) {
+                                                   const std::string& weaponName, gameplay::Mode mode) {
     using gameplay::ArchiveStatus;
     if (cardStatus == Status::Unavailable) { return ArchiveStatus::CardUnavailable; }
     if (!restoreBackup(FILE_GAMES, GAMES_BACKUP)) { return ArchiveStatus::WriteFailed; }
@@ -290,11 +291,11 @@ services::gameplay::ArchiveStatus storage::saveGame(const std::vector<gameplay::
     buffer.limit = MAX_GAME_FILE_BYTES;
     const bool hadFile = card->fileExists(FILE_GAMES);
     if (hadFile && !readGameFile(buffer)) {
-        if (buffer.limitExceeded) { return archiveCapacityStatus(buffer, passages, weaponName); }
+        if (buffer.limitExceeded) { return archiveCapacityStatus(buffer, passages, weaponName, mode); }
         return buffer.rejected ? ArchiveStatus::InvalidHistory : ArchiveStatus::ReadFailed;
     }
     using database::games::AppendResult;
-    switch (database::games::append(buffer.text, passages, weaponName, buffer.limit)) {
+    switch (database::games::append(buffer.text, passages, weaponName, buffer.limit, mode)) {
         case AppendResult::Invalid: return ArchiveStatus::InvalidHistory;
         case AppendResult::Full: return ArchiveStatus::Full;
         case AppendResult::GameTooLarge: return ArchiveStatus::GameTooLarge;

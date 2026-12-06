@@ -72,18 +72,19 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     if (fullRedraw) {
         tft.fillScreen(background);
     }
-    if (fullRedraw || gameDisplay.round != previousState.round ||
+    if (fullRedraw || gameDisplay.mode != previousState.mode || gameDisplay.round != previousState.round ||
         gameDisplay.roundCount != previousState.roundCount) {
         tft.rectFill(24, headerButton::Y, 144, headerButton::HEIGHT, background);
+        const char* mode = services::gameplay::modeCode(gameDisplay.mode);
+        char title[32];
         if (gameDisplay.roundCount > 1) {
-            char title[32];
-            std::snprintf(title, sizeof(title), "Mode 01   %u/%u", gameDisplay.round, gameDisplay.roundCount);
+            std::snprintf(title, sizeof(title), "Mode %s   %u/%u", mode, gameDisplay.round, gameDisplay.roundCount);
             tft.setFont(ST7796S::DejaVuSans_16);
-            tft.textCenterLeft(24, headerButton::Y, 144, headerButton::HEIGHT, title);
         } else {
+            std::snprintf(title, sizeof(title), "Mode %s", mode);
             tft.setFont(ST7796S::DejaVuSans_Bold_24);
-            tft.textCenterLeft(24, headerButton::Y, 144, headerButton::HEIGHT, "Mode 01");
         }
+        tft.textCenterLeft(24, headerButton::Y, 144, headerButton::HEIGHT, title);
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
@@ -111,14 +112,20 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
                        running ? "Cancel game" : "Home");
     }
 
-    const unsigned changedTargets = gameDisplay.touchedMask ^ previousState.touchedMask;
+    const unsigned nextTarget = running && gameDisplay.mode == services::gameplay::Mode::Ordered &&
+        gameDisplay.count < COUNT_TARGET ? 1U << gameDisplay.count : 0U;
+    const unsigned previousNextTarget = previousRunning && previousState.mode == services::gameplay::Mode::Ordered &&
+        previousState.count < COUNT_TARGET ? 1U << previousState.count : 0U;
+    const unsigned changedTargets =
+        (gameDisplay.touchedMask ^ previousState.touchedMask) | (nextTarget ^ previousNextTarget);
     for (int target = 0; target < COUNT_TARGET; ++target) {
         const unsigned bit = 1U << target;
         if (!fullRedraw && (changedTargets & bit) == 0) { continue; }
         const int x = 24 + target * 110;
         const bool touched = (gameDisplay.touchedMask & bit) != 0;
         const char label[] = {static_cast<char>('1' + target), '\0'};
-        tft.rectFill(x, 62, 102, 62, touched ? accent : tile);
+        const uint16_t color = touched ? accent : (nextTarget & bit) ? tft.rgb(42, 84, 150) : tile;
+        tft.rectFill(x, 62, 102, 62, color);
         tft.textCenter(x, 62, 102, 62, label);
     }
 

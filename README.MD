@@ -63,6 +63,14 @@ The BLE service reassembles message fragments from characteristic `FFE1`. A targ
 
 ---
 
+## Mode 02
+
+On the **Play** setup screen, tap the mode button to select **Mode 02**. Hit the targets in order **1 → 2 → 3 → 4**. The next required target is highlighted in blue. A hit out of order is recorded in the all-hit timing series and leaves the target sequence unchanged.
+
+Mode 02 uses the same player, round, timing, and results controls. Completed games are saved with mode identifier `02`.
+
+---
+
 ## Storage
 
 The home screen opens separate **Players and stats** and **Weapons** pages. Players are sorted by last name, then first name. Tap a player to view completed rounds, archived passages, and timing statistics. From that page, **History** lists archived passages from newest to oldest. Tap a passage to see its two interval series.

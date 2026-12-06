@@ -84,6 +84,7 @@ void screens::GameResults::open(const services::gameplay::Snapshot& state) {
     page = 0;
     view = View::Ranking;
     rounds = state.roundCount;
+    mode = state.mode;
     archiveStatus = state.archiveStatus;
     playerCounterSaveFailed = state.playerCounterSaveFailed;
     weaponCounterSaveFailed = state.weaponCounterSaveFailed;
@@ -114,7 +115,9 @@ void screens::GameResults::draw(ST7796S::MSP4021& tft, bool fullRedraw, bool arc
         char subtitle[64];
         std::snprintf(subtitle, sizeof(subtitle), "%u round%s | Tap a player",
                       rounds, rounds == 1 ? "" : "s");
-        drawFrame(tft, "Mode 01 results", subtitle, "Back");
+        char title[24];
+        std::snprintf(title, sizeof(title), "Mode %s results", services::gameplay::modeCode(mode));
+        drawFrame(tft, title, subtitle, "Back");
         tft.textCenterLeft(40, 79, 165, 28, "Rank / Player");
         tft.textCenterRight(220, 79, 108, 28, "Total (sec)");
         tft.textCenterRight(332, 79, 108, 28, "Best (sec)");

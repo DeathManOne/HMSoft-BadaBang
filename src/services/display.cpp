@@ -103,6 +103,7 @@ namespace {
     screens::PlayerStats playerStatsScreen;
     screens::PlayerHistory playerHistoryScreen;
     unsigned selectedRounds = 1;
+    services::gameplay::Mode selectedMode = services::gameplay::Mode::FreeOrder;
     unsigned selectedPlayerCount = 1;
     size_t selectedPlayer = 0;
     std::vector<size_t> pickedPlayers;
@@ -376,7 +377,7 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
                            selectedPlayerCount < roster.size() &&
                                gameplay::canConfigure(selectedRounds, selectedPlayerCount + 1),
                            gameplay::canConfigure(selectedRounds + 1, selectedPlayerCount),
-                           gameWeaponName(), !gameWeapons.empty(), redrawScreen);
+                           gameWeaponName(), !gameWeapons.empty(), redrawScreen, selectedMode);
         return;
     }
     if (activePage == Page::Wifi) {
@@ -755,6 +756,10 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 }
                 invalidate();
                 break;
+            case screens::GameSelection::Action::ChangeMode:
+                selectedMode = selectedMode == gameplay::Mode::FreeOrder ? gameplay::Mode::Ordered : gameplay::Mode::FreeOrder;
+                invalidate();
+                break;
             case screens::GameSelection::Action::FewerRounds:
                 if (selectedRounds > 1) {
                     --selectedRounds;
@@ -821,7 +826,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     weapon.index = selectedGameWeapon - 1;
                     weapon.catalogRevision = gameWeaponsRevision;
                 }
-                gameplay::configure(selectedRounds, participants, weapon);
+                gameplay::configure(selectedRounds, participants, weapon, selectedMode);
                 showGame();
                 break;
             }

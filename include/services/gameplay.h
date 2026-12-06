@@ -28,6 +28,17 @@
 #include <vector>
 
 namespace services::gameplay {
+    /** @brief Rules that determine which target hits advance a passage. */
+    enum class Mode {
+        FreeOrder, ///< Mode 01 accepts the first hit on each target in any order.
+        Ordered    ///< Mode 02 accepts targets in ascending order.
+    };
+    /**
+     * @brief Maps a game mode to its touchscreen and archive identifier.
+     * @param mode Rules selected for the game.
+     * @return The two-character identifier, either "01" or "02".
+     */
+    inline const char* modeCode(Mode mode) { return mode == Mode::Ordered ? "02" : "01"; }
     /** @brief Maximum number of rounds accepted by configure(). */
     constexpr unsigned MAX_ROUNDS = 9;
     /**
@@ -105,6 +116,8 @@ namespace services::gameplay {
 
     /** @brief Progress and timing values for the current or most recently completed passage. */
     struct Snapshot {
+        /** @brief Rules used for the current or most recently completed passage. */
+        Mode mode = Mode::FreeOrder;
         std::string playerName;
         std::string weaponName;
         unsigned round = 1;
@@ -163,9 +176,11 @@ namespace services::gameplay {
      * @param rounds Number of rounds from 1 to MAX_ROUNDS.
      * @param players Participants in turn order, or an empty list for a solo guest.
      * @param weapon Catalogue selection for the game, or an empty selection.
+     * @param mode Rules used to determine which hits advance the passage.
      * @note The configuration is applied only when canConfigure() accepts the requested counts.
      */
-    void configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {});
+    void configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {},
+                   Mode mode = Mode::FreeOrder);
     /** @return The catalogue selection currently configured for the game. */
     const WeaponSelection& weapon();
     /** @brief Starts the next passage, or starts a new game after the final passage. */
@@ -176,7 +191,7 @@ namespace services::gameplay {
      */
     bool cancel();
     /**
-     * @brief Records a decoded impact and updates the mode 01 timing values.
+     * @brief Records a decoded impact and updates the selected mode's timing values.
      * @param target One-based target number in the configured range.
      * @param timeMs Impact timestamp from millis().
      * @return True if the running passage accepted the event. Invalid target numbers, timestamps outside the

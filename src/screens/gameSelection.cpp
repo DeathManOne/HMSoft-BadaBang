@@ -59,6 +59,7 @@ namespace {
     constexpr Button BACK{screens::headerButton::X, screens::headerButton::Y,
                           screens::headerButton::WIDTH, screens::headerButton::HEIGHT};
     constexpr Button CONTINUE{24, 246, 432, 50};
+    constexpr Button MODE{24, 20, 248, 40};
 
     void drawSelection(ST7796S::MSP4021& tft, uint16_t background, int y, int height, std::string label) {
         while (!label.empty() && tft.textWidth(label.c_str()) > 315) {
@@ -74,15 +75,24 @@ namespace {
 void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsigned playerCount,
                                    unsigned playerSlot, const std::string& player,
                                    bool canSelectPlayer, bool canChangeCount, bool canAddPlayer, bool canAddRound,
-                                   const std::string& weapon, bool canSelectWeapon, bool fullRedraw) {
+                                   const std::string& weapon, bool canSelectWeapon, bool fullRedraw,
+                                   services::gameplay::Mode mode) {
     const uint16_t background = tft.rgb(17, 26, 38);
     const uint16_t tile = tft.rgb(40, 54, 72);
     const uint16_t accent = tft.rgb(0, 112, 99);
     tft.setTextColor(tft.rgb(245, 248, 252));
     if (fullRedraw) {
         tft.fillScreen(background);
+    }
+    if (fullRedraw || mode != previousMode) {
+        char label[24];
+        std::snprintf(label, sizeof(label), "Mode %s  >", services::gameplay::modeCode(mode));
         tft.setFont(ST7796S::DejaVuSans_Bold_24);
-        tft.textCenterLeft(24, 20, 260, 40, "Mode 01");
+        MODE.draw(tft, tile, label);
+        tft.setFont(ST7796S::DejaVuSans_16);
+        tft.rectFill(24, 298, 432, 22, background);
+        tft.textCenter(24, 298, 432, 22, mode == services::gameplay::Mode::Ordered
+            ? "Target order: 1 > 2 > 3 > 4" : "Hit targets in any order");
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
@@ -147,10 +157,12 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
     previousCanAddRound = canAddRound;
     previousWeapon = weapon;
     previousCanSelectWeapon = canSelectWeapon;
+    previousMode = mode;
 }
 
 screens::GameSelection::Action screens::GameSelection::handleTouch(int x, int y) const {
     if (BACK.contains(x, y)) { return Action::Back; }
+    if (MODE.contains(x, y)) { return Action::ChangeMode; }
     if (PREVIOUS_WEAPON.contains(x, y)) { return Action::PreviousWeapon; }
     if (NEXT_WEAPON.contains(x, y)) { return Action::NextWeapon; }
     if (FEWER.contains(x, y)) { return Action::FewerRounds; }

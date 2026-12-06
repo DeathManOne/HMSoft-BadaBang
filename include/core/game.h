@@ -53,7 +53,7 @@ class game {
          */
         explicit game(int countTargets);
         /** @brief Releases the state owned by the game. */
-        ~game();
+        virtual ~game();
         /**
          * @brief Initializes the first player history when needed.
          * @return Zero-based index of the last initialized history.

@@ -23,12 +23,13 @@
 
 #pragma once
 
+#include "services/gameplay.h"
 #include <string>
 
 namespace ST7796S { class MSP4021; }
 
 namespace screens {
-    /** @brief Renders the Mode 01 setup for player order, round count and equipment selection. */
+    /** @brief Renders setup for the mode, player order, round count and equipment selection. */
     class GameSelection final {
         unsigned previousRounds = 0;
         unsigned previousPlayerCount = 0;
@@ -38,12 +39,13 @@ namespace screens {
         bool previousCanChangeCount = false;
         bool previousCanAddPlayer = false;
         bool previousCanAddRound = false;
+        services::gameplay::Mode previousMode = services::gameplay::Mode::FreeOrder;
         std::string previousWeapon;
         bool previousCanSelectWeapon = false;
 
     public:
         /** @brief Setup control selected on the touchscreen. */
-        enum class Action { None, Back, FewerRounds, MoreRounds, FewerPlayers, MorePlayers,
+        enum class Action { None, Back, ChangeMode, FewerRounds, MoreRounds, FewerPlayers, MorePlayers,
                             PreviousPlayer, NextPlayer, PreviousWeapon, NextWeapon, Continue };
 
         /**
@@ -60,11 +62,12 @@ namespace screens {
          * @param weapon Selected catalogue label, or an empty string for no selection.
          * @param canSelectWeapon Whether to show equipment selection arrows.
          * @param fullRedraw Whether to repaint the entire screen.
+         * @param mode Selected game mode.
          */
         void draw(ST7796S::MSP4021& tft, unsigned rounds, unsigned playerCount, unsigned playerSlot,
                   const std::string& player, bool canSelectPlayer, bool canChangeCount,
                   bool canAddPlayer, bool canAddRound,
-                  const std::string& weapon, bool canSelectWeapon, bool fullRedraw);
+                  const std::string& weapon, bool canSelectWeapon, bool fullRedraw, services::gameplay::Mode mode);
         /**
          * @brief Identifies the control at the given coordinates. The caller checks whether the action is available.
          * @param x Horizontal coordinate in pixels.

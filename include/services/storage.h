@@ -75,10 +75,11 @@ namespace services::storage {
      * @brief Appends a completed game to the SD archive.
      * @param passages All completed passages in play order.
      * @param weaponName Selected catalogue label, or an empty string.
+     * @param mode Rules used for the completed game.
      * @return The archive write outcome, including capacity and file errors.
      */
     gameplay::ArchiveStatus saveGame(const std::vector<gameplay::PassageResult>& passages,
-                                     const std::string& weaponName);
+                                     const std::string& weaponName, gameplay::Mode mode);
     /**
      * @brief Computes timing statistics from the player's archived passages.
      * @param playerId Registered player ID.

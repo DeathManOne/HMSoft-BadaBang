@@ -30,7 +30,7 @@ namespace ST7796S {
 }
 
 namespace screens {
-    /** @brief Renders Mode 01 and defines the hit areas for its controls. */
+    /** @brief Renders the active game and defines the hit areas for its controls. */
     class Main final {
         services::gameplay::Snapshot previousState;
         unsigned long previousTotalMs = 0;

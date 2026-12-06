@@ -175,7 +175,7 @@ bool database::games::passageDetails(const std::string& content, uint64_t player
 
 database::games::AppendResult database::games::append(
     std::string& content, const std::vector<services::gameplay::PassageResult>& passages,
-    const std::string& weaponName, std::size_t maxBytes) {
+    const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode) {
     if (passages.empty()) { return AppendResult::Invalid; }
     const auto jsonStart = jsonOffset(content);
     const bool initialize = content.find_first_not_of(" \t\r\n", jsonStart) == std::string::npos;
@@ -189,7 +189,7 @@ database::games::AppendResult database::games::append(
     }
     char header[640];
     utilities::json::Writer writer(header, sizeof(header));
-    if (!writer.beginObject() || !writer.string("mode", "01") ||
+    if (!writer.beginObject() || !writer.string("mode", services::gameplay::modeCode(mode)) ||
         (!weaponName.empty() && !writer.string("weapon_name", weaponName.c_str())) || !writer.endObject()) {
         return AppendResult::Invalid;
     }

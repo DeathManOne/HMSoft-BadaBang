@@ -52,7 +52,7 @@ namespace services::display {
     void setSdStatus(const char* status);
     /** @brief Requests a redraw on the next update. */
     void invalidate();
-    /** @brief Opens the Mode 01 screen. */
+    /** @brief Opens the active game screen. */
     void showGame();
     /**
      * @brief Records an accepted hit when the target test screen is open.
@@ -62,7 +62,7 @@ namespace services::display {
     /**
      * @brief Updates the active screen when its input changes or a redraw has been requested.
      * @note Runs calibration automatically when the detected touchscreen has no usable calibration.
-     * @param state Current mode 01 progress and timing values.
+     * @param state Current game progress and timing values.
      * @param connected Whether the BLE link is active.
      * @param running Whether a passage is actively being timed.
      */
