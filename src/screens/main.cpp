@@ -1,3 +1,26 @@
+/*
+ * src/screens/main.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "screens/main.h"
 #include "screens/headerButton.h"
 
@@ -64,9 +87,13 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
-        tft.textCenterLeft(24, 134, 275, 34, "Latest interval");
         tft.textCenterLeft(24, 168, 275, 34, "Distinct-target interval");
         tft.textCenterLeft(24, 202, 275, 34, "Total time");
+    }
+    if (fullRedraw || gameDisplay.intervalsTruncated != previousState.intervalsTruncated) {
+        tft.rectFill(24, 134, 275, 34, background);
+        tft.textCenterLeft(24, 134, 275, 34, gameDisplay.intervalsTruncated
+            ? "Latest interval (history limited)" : "Latest interval");
     }
     const bool showResults = gameDisplay.gameComplete() && touchReady && !running;
     if (fullRedraw || showResults != previousShowResults ||

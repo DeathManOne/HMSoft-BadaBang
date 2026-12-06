@@ -1,3 +1,26 @@
+/*
+ * src/database/games.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "database/games.h"
 #include "utilities/json/reader.h"
 #include "utilities/json/writer.h"
@@ -61,6 +84,12 @@ namespace {
                 query.details.playerId = id;
                 query.details.round = static_cast<unsigned>(round);
                 query.details.totalMs = static_cast<unsigned long>(totalMs);
+                const char* truncatedBegin = nullptr;
+                const char* truncatedEnd = nullptr;
+                if (passage.valueRange("intervals_truncated", truncatedBegin, truncatedEnd) &&
+                    !passage.boolean("intervals_truncated", query.details.intervalsTruncated)) {
+                    return false;
+                }
                 query.found = readIntervals(passage, "intervals_ms", query.details.intervalsMs) &&
                               readIntervals(passage, "distinct_intervals_ms", query.details.distinctIntervalsMs);
                 return query.found;
@@ -183,6 +212,7 @@ database::games::AppendResult database::games::append(
             !appendIntervals(entry, passage.intervalsMs, entryLimit) ||
             !appendPart(entry, ",\"distinct_intervals_ms\":", entryLimit) ||
             !appendIntervals(entry, passage.distinctIntervalsMs, entryLimit) ||
+            (passage.intervalsTruncated && !appendPart(entry, ",\"intervals_truncated\":true", entryLimit)) ||
             !appendPart(entry, "}", entryLimit)) {
             return AppendResult::GameTooLarge;
         }

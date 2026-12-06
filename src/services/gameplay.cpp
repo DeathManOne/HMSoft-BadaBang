@@ -1,3 +1,26 @@
+/*
+ * src/services/gameplay.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "services/gameplay.h"
 #include "games/01.h"
 
@@ -9,6 +32,8 @@
 namespace gameplay = services::gameplay;
 
 namespace {
+    // Divide the recording budget among passages so every player gets the same limit.
+    constexpr std::size_t GAME_INTERVAL_BUDGET = 4096;
     std::unique_ptr<gameMode01> activeGame;
     unsigned long gameStartMs = 0;
     unsigned long previousGameHitMs = 0;
@@ -20,6 +45,7 @@ namespace {
     std::vector<gameplay::PassageResult> completedPassages;
     std::vector<unsigned long> passageIntervalsMs;
     std::vector<unsigned long> passageDistinctIntervalsMs;
+    std::size_t passageIntervalLimit = 0;
 
     void resetSnapshot(unsigned round = 1, unsigned player = 1) {
         const bool continuing = round > 1 || player > 1;
@@ -121,6 +147,8 @@ void gameplay::start() {
         completedPassages.clear();
     }
     resetSnapshot(round, player);
+    passageIntervalLimit = GAME_INTERVAL_BUDGET /
+        (static_cast<std::size_t>(state.roundCount) * state.playerCount);
     passageIntervalsMs.clear();
     passageDistinctIntervalsMs.clear();
     gameStartMs = millis();
@@ -146,7 +174,11 @@ bool gameplay::recordHit(int target, unsigned long timeMs) {
     if (previousCount > 0) {
         state.hasInterval = true;
         state.intervalMs = timeMs - previousGameHitMs;
-        passageIntervalsMs.push_back(state.intervalMs);
+        if (passageIntervalsMs.size() < passageIntervalLimit) {
+            passageIntervalsMs.push_back(state.intervalMs);
+        } else {
+            state.intervalsTruncated = true;
+        }
     }
     previousGameHitMs = timeMs;
 
@@ -171,7 +203,8 @@ bool gameplay::recordHit(int target, unsigned long timeMs) {
                 elapsedMs,
                 std::move(passageIntervalsMs),
                 std::move(passageDistinctIntervalsMs),
-                guest
+                guest,
+                state.intervalsTruncated
             });
             activeGame.reset();
         }

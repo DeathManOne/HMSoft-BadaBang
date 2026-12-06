@@ -1,3 +1,26 @@
+/*
+ * include/services/storage.h
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #pragma once
 
 #include "database/players.h"
@@ -134,10 +157,12 @@ namespace services::storage {
      * @return False when the card is unavailable. A missing file can report a size of zero.
      */
     bool gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes);
+    enum class ClearStatisticsResult { Cleared, Unavailable, InvalidCatalog, PlayersFailed, WeaponsFailed, HistoryFailed };
+
     /**
      * @brief Resets catalogue counters and empties the game archive while keeping catalogue entries.
-     * @return True when every required write succeeded.
+     * @return The result and, on failure, the stage where processing stopped.
      * @note Files are updated separately. If a later write fails, earlier updates can remain saved.
      */
-    bool clearStatistics();
+    ClearStatisticsResult clearStatistics();
 }

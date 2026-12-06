@@ -1,3 +1,26 @@
+/*
+ * src/services/storage.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "services/storage.h"
 #include "database/games.h"
 #include "utilities/json/reader.h"
@@ -376,10 +399,10 @@ bool storage::gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupByt
     return true;
 }
 
-bool storage::clearStatistics() {
+storage::ClearStatisticsResult storage::clearStatistics() {
     if (!canAddPlayer() || !canAddWeapon() || !restoreBackup(FILE_PLAYERS, PLAYERS_BACKUP) ||
         !restoreBackup(FILE_GAMES, GAMES_BACKUP)) {
-        return false;
+        return ClearStatisticsResult::Unavailable;
     }
 
     FileBuffer playerFile;
@@ -392,15 +415,16 @@ bool storage::clearStatistics() {
     if ((hasPlayers && (!readPlayerFile(playerFile) || !zeroCounters(playerFile.text, "players", playersChanged) ||
                         !database::players::parse(playerFile.text.c_str(), candidate))) ||
         (hasWeapons && (!readWeaponFile(weaponFile) || !zeroCounters(weaponFile.text, "weapons", weaponsChanged)))) {
-        return false;
+        return ClearStatisticsResult::InvalidCatalog;
     }
     if (playersChanged) {
-        if (!writePlayers(playerFile.text, true)) { return false; }
+        if (!writePlayers(playerFile.text, true)) { return ClearStatisticsResult::PlayersFailed; }
         roster.swap(candidate);
         ++rosterRevision;
     }
     if (weaponsChanged && !writeCatalog(weaponFile.text, true, FILE_WEAPONS, WEAPONS_TEMP, WEAPONS_BACKUP)) {
-        return false;
+        return ClearStatisticsResult::WeaponsFailed;
     }
-    return writeCatalog("{\"games\":[]}", card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP);
+    return writeCatalog("{\"games\":[]}", card->fileExists(FILE_GAMES), FILE_GAMES, GAMES_TEMP, GAMES_BACKUP)
+        ? ClearStatisticsResult::Cleared : ClearStatisticsResult::HistoryFailed;
 }

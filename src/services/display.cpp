@@ -1,3 +1,26 @@
+/*
+ * src/services/display.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "services/display.h"
 #include "screens/main.h"
 #include "screens/bluetooth.h"
@@ -71,8 +94,8 @@ namespace {
     bool editingExistingWeapon = false;
     screens::RemoveEntry removeEntryScreen;
     Page removeReturnPage = Page::Players;
-    using ClearAction = bool (*)();
-    ClearAction clearAction = nullptr;
+    enum class ClearAction { Entry, Weapons, Players, History, Statistics };
+    ClearAction clearAction = ClearAction::Entry;
     const char* clearSuccessLabel = nullptr;
     uint64_t removedPlayerId = 0;
     std::size_t removedWeaponIndex = 0;
@@ -147,12 +170,29 @@ namespace {
         displayService::invalidate();
     }
 
-    bool clearSelectedEntry() {
-        if (clearAction) { return clearAction(); }
-        if (removeReturnPage == Page::Weapons) {
-            return services::storage::removeWeapon(removedWeaponIndex, removedWeaponName);
+    const char* clearSelectedEntry() {
+        namespace storage = services::storage;
+        switch (clearAction) {
+            case ClearAction::Entry:
+                if (removeReturnPage == Page::Weapons) {
+                    return storage::removeWeapon(removedWeaponIndex, removedWeaponName) ? nullptr : "Could not delete";
+                }
+                return storage::removePlayer(removedPlayerId) ? nullptr : "Could not delete";
+            case ClearAction::Weapons: return storage::clearWeapons() ? nullptr : "Could not delete";
+            case ClearAction::Players: return storage::clearPlayers() ? nullptr : "Could not delete";
+            case ClearAction::History: return storage::clearGameHistory() ? nullptr : "Could not delete";
+            case ClearAction::Statistics:
+                switch (storage::clearStatistics()) {
+                    case storage::ClearStatisticsResult::Cleared: return nullptr;
+                    case storage::ClearStatisticsResult::Unavailable: return "Statistics storage unavailable";
+                    case storage::ClearStatisticsResult::InvalidCatalog: return "Could not read the catalogues";
+                    case storage::ClearStatisticsResult::PlayersFailed: return "Player counter reset failed";
+                    case storage::ClearStatisticsResult::WeaponsFailed: return "Player counts reset. Weapon reset failed.";
+                    case storage::ClearStatisticsResult::HistoryFailed: return "Counts reset. History erase failed.";
+                }
+                break;
         }
-        return services::storage::removePlayer(removedPlayerId);
+        return "Could not delete";
     }
 
     const database::players::Player* statsPlayer() {
@@ -164,12 +204,12 @@ namespace {
     }
 }
 
-void displayService::begin() {
+bool displayService::begin() {
     SPI.begin(TFT_SHARED_CLK, TFT_TOUCH_MISO, TFT_SHARED_MOSI);
     static ST7796S::MSP4021 screen(SPI, TFT_TOUCH_CS, TFT_SCREEN_CS, TFT_SCREEN_DC,
                                  TFT_WIDTH, TFT_HEIGHT, TFT_SCREEN_RST, TFT_SCREEN_MISO,
                                  TFT_TOUCH_MISO, TFT_SHARED_MOSI, TFT_SHARED_CLK);
-    if (!screen.detected()) { return; }
+    if (!screen.detected()) { return false; }
     tft = &screen;
     tft->setRotation(1);
     settings::Calibration calibration;
@@ -181,6 +221,7 @@ void displayService::begin() {
             calibration.coeffYA, calibration.coeffYB, calibration.coeffYC
         );
     }
+    return true;
 }
 
 void displayService::calibrateTouch() {
@@ -451,7 +492,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 const auto& player = services::storage::players()[playersScreen.selectedPlayerIndex()];
                 removedPlayerId = player.id;
                 removeEntryScreen.open(database::players::displayName(player));
-                clearAction = nullptr;
+                clearAction = ClearAction::Entry;
                 removeReturnPage = Page::Players;
                 activePage = Page::RemoveEntry;
                 invalidate();
@@ -486,7 +527,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
             removedWeaponIndex = weaponsScreen.selectedIndex();
             removedWeaponName = weaponsScreen.selectedName();
             removeEntryScreen.open(removedWeaponName);
-            clearAction = nullptr;
+            clearAction = ClearAction::Entry;
             removeReturnPage = Page::Weapons;
             activePage = Page::RemoveEntry;
             invalidate();
@@ -548,11 +589,12 @@ displayService::TouchAction displayService::handleTouch(bool running) {
             activePage = removeReturnPage;
             invalidate();
         } else if (action == screens::RemoveEntry::Action::Confirm) {
-            if (clearSelectedEntry()) {
+            const char* error = clearSelectedEntry();
+            if (!error) {
                 if (removeReturnPage == Page::Weapons) { weaponsScreen.open(); }
                 if (removeReturnPage == Page::Settings) {
                     settingsScreen.setDataStatus(clearSuccessLabel);
-                    if (clearAction == services::storage::clearPlayers || clearAction == services::storage::clearStatistics) {
+                    if (clearAction == ClearAction::Players || clearAction == ClearAction::Statistics) {
                         gameplay::configure(1, {});
                     }
                 }
@@ -562,7 +604,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     return TouchAction::RetryGameArchive;
                 }
             } else {
-                removeEntryScreen.showError();
+                removeEntryScreen.showError(error);
             }
             invalidate();
         }
@@ -618,10 +660,10 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 invalidate();
                 return TouchAction::None;
             case screens::Settings::Action::ClearWeapons:
-                confirmClear("All weapons", services::storage::clearWeapons, "All weapons deleted");
+                confirmClear("All weapons", ClearAction::Weapons, "All weapons deleted");
                 return TouchAction::None;
             case screens::Settings::Action::ClearPlayers:
-                confirmClear("All players", services::storage::clearPlayers, "All players deleted");
+                confirmClear("All players", ClearAction::Players, "All players deleted");
                 return TouchAction::None;
             case screens::Settings::Action::ClearHistory: {
                 std::size_t archiveBytes = 0;
@@ -631,11 +673,11 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     std::snprintf(sizes, sizeof(sizes), "Archive %lu bytes | Backup %lu bytes",
                                   static_cast<unsigned long>(archiveBytes), static_cast<unsigned long>(backupBytes));
                 }
-                confirmClear("Game history and SD backup", services::storage::clearGameHistory, "History cleared", sizes);
+                confirmClear("Game history and SD backup", ClearAction::History, "History cleared", sizes);
                 return TouchAction::None;
             }
             case screens::Settings::Action::ClearStats:
-                confirmClear("Game history and round counters", services::storage::clearStatistics, "All statistics cleared");
+                confirmClear("Game history and round counters", ClearAction::Statistics, "All statistics cleared");
                 return TouchAction::None;
             case screens::Settings::Action::ToggleAutoWifi:
                 settingsScreen.setDataStatus(wifi::setAutoConnect(!wifi::autoConnectEnabled())
@@ -774,7 +816,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         const auto action = gameResultsScreen.handleTouch(x, y);
         if (action == screens::GameResults::Action::RetryArchive) { return TouchAction::RetryGameArchive; }
         if (action == screens::GameResults::Action::ClearHistory) {
-            confirmClear("Delete game history and its backup", services::storage::clearGameHistory, nullptr,
+            confirmClear("Delete game history and its backup", ClearAction::History, nullptr,
                          "The current game will be retried", Page::GameResults);
             return TouchAction::None;
         }

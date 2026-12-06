@@ -1,3 +1,26 @@
+/*
+ * src/screens/removeEntry.cpp
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #include "screens/removeEntry.h"
 #include "screens/headerButton.h"
 
@@ -15,18 +38,21 @@ namespace {
 void screens::RemoveEntry::open(const std::string& entryName, const std::string& description) {
     name = entryName;
     details = description;
-    failed = false;
+    errorMessage = nullptr;
     errorDirty = false;
 }
 
-void screens::RemoveEntry::showError() {
-    if (!failed) { errorDirty = true; }
-    failed = true;
+void screens::RemoveEntry::showError(const char* message) {
+    errorDirty = errorDirty || errorMessage != message;
+    errorMessage = message;
 }
 
 void screens::RemoveEntry::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (!fullRedraw) {
-        if (errorDirty) { tft.textCenterLeft(24, 162, 432, 36, "Could not delete"); }
+        if (errorDirty) {
+            tft.rectFill(24, 162, 432, 36, tft.rgb(17, 26, 38));
+            if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
+        }
         errorDirty = false;
         return;
     }
@@ -46,7 +72,7 @@ void screens::RemoveEntry::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     }
     tft.textCenterLeft(24, 80, 432, 40, label.c_str());
     if (!details.empty()) { tft.textCenterLeft(24, 125, 432, 32, details.c_str()); }
-    if (failed) { tft.textCenterLeft(24, 162, 432, 36, "Could not delete"); }
+    if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
     tft.rectFill(CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT, tft.rgb(143, 57, 48));
     tft.textCenter(CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT, "Delete");
 }

@@ -1,3 +1,26 @@
+/*
+ * include/screens/removeEntry.h
+ *
+ * Copyright (c) 2026 DeathManOne
+ * https://github.com/DeathManOne
+ *
+ * This file is part of the HMSoft project.
+ *
+ * HMSoft is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * HMSoft is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with HMSoft.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
 #pragma once
 
 #include <string>
@@ -9,7 +32,7 @@ namespace screens {
     class RemoveEntry final {
         std::string name;
         std::string details;
-        bool failed = false;
+        const char* errorMessage = nullptr;
         bool errorDirty = false;
 
     public:
@@ -23,8 +46,11 @@ namespace screens {
          */
         void open(const std::string& entryName, const std::string& description = {});
 
-        /** @brief Marks the deletion as failed so the next draw can show the error. */
-        void showError();
+        /**
+         * @brief Sets the error to show on the confirmation screen.
+         * @param message Text that remains valid until the error is replaced or the screen is reopened.
+         */
+        void showError(const char* message);
 
         /**
          * @brief Draws the confirmation screen or renders a newly reported error.
