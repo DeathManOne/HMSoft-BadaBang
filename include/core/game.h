@@ -41,7 +41,7 @@ class game {
         /**
          * @brief Appends an attempt to an existing player history.
          * @param playerPosition Zero-based player index.
-         * @param number Target number, or zero for a miss.
+         * @param number One-based target number recorded for the hit.
          */
         void addPlayerTarget(int playerPosition, int number);
         /** @brief Appends an empty player history. */

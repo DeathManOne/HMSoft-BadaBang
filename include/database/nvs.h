@@ -98,12 +98,23 @@ namespace database::nvs {
      */
     bool getWifiSSID(char* buffer, size_t size);
 
+    /** @brief Network credentials stored together in one NVS entry. */
     struct WifiCredentials {
-        char ssid[33] = {};
-        char password[65] = {};
+        char ssid[33] = {};     ///< Network name with space for its null terminator.
+        char password[65] = {}; ///< Password with space for its null terminator, or an empty string for an open network.
     };
 
+    /**
+     * @brief Loads the credentials, falling back to the legacy keys when the combined entry is absent.
+     * @param credentials Destination modified only when a valid network is available.
+     * @return True when the stored network name is nonempty and both strings fit their buffers.
+     */
     bool getWifiCredentials(WifiCredentials& credentials);
+    /**
+     * @brief Writes the network name and password together.
+     * @param credentials Credentials with a nonempty network name and null-terminated fields.
+     * @return True when NVS reports that it stored the complete record.
+     */
     bool setWifiCredentials(const WifiCredentials& credentials);
 
     /**

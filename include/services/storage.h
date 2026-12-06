@@ -157,6 +157,7 @@ namespace services::storage {
      * @return False when the card is unavailable. A missing file can report a size of zero.
      */
     bool gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes);
+    /** @brief Outcome of a statistics reset, including the first stage that failed. */
     enum class ClearStatisticsResult { Cleared, Unavailable, InvalidCatalog, PlayersFailed, WeaponsFailed, HistoryFailed };
 
     /**

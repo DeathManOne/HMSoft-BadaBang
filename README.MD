@@ -49,9 +49,11 @@ The first hit on each target advances the score. Each player completes one passa
 - **Latest interval** measures the time between the two most recent hits, including hits on targets already counted.
 - **Distinct-target interval** measures the time between the two most recent hits that advanced the score.
 
+Mode 01 supports up to 310 passages per game, calculated as players multiplied by rounds. HMSoft divides up to 4,096 saved all-hit intervals across the passages and reduces the allowance when needed to fit the game in an empty 64 KiB archive. When a passage reaches its limit, the live interval keeps updating and the passage details show **All hits (partial)**. The total time and first-hit intervals remain complete.
+
 The touchscreen separates seconds and milliseconds with a spaced decimal point, such as `1 . 545 sec`. During play, the TFT redraws the values and target indicators that change. **Cancel game** abandons the current game and returns to the first passage of the same setup. Round counters already saved to SD remain recorded.
 
-If Bluetooth drops during a passage, tap **Reconnect Bluetooth** to reconnect to the same device. The passage keeps its target progress and the timer continues through the interruption.
+If Bluetooth drops during a passage, tap **Reconnect Bluetooth** to reconnect to the same device. Manual and automatic reconnection attempts run in the background. The passage keeps its target progress and the live timer continues to update.
 
 After the final round, **Results** ranks players by cumulative time, using the fastest passage as the tiebreaker. Tap a player for round times, then tap a round for both interval series. The ranking reports archive errors and incomplete round counters separately. **Retry** reattempts the archive write after a recoverable error. If the archive is full, **Clear history** clears the existing history and its backup after confirmation, then retries the current game. **Play again** starts a new game with the same setup.
 
@@ -92,6 +94,8 @@ Archived passages with player ID `0` use the `guest` flag to distinguish guests 
 
 **Clear history** empties the game archive and removes its `.bak` copy while preserving both catalogue counters. **Clear all statistics** empties the game archive and zeroes both catalogue counters.
 
+The statistics reset writes each file separately. If a write fails, the confirmation screen identifies the failed step and any counter resets already saved. You can retry from the same screen.
+
 ---
 
 ## OTA Firmware Updates
@@ -101,6 +105,8 @@ HMSoft downloads firmware directly to the inactive OTA partition over HTTPS. The
 1. In **Settings**, tap **Next** twice, then tap **Firmware update**. If Wi-Fi is disconnected, HMSoft uses the saved network when available or opens Wi-Fi setup. Enter the network name and password, then tap **Connect**. Leave the password blank for an open network.
 2. After connecting, HMSoft checks the published manifest over HTTPS and shows whether a newer version is available.
 3. If an update is available, tap **Install update**. HMSoft downloads the firmware, verifies its size and SHA-256 checksum, and restarts after selecting the new firmware.
+
+After restarting, HMSoft confirms the new firmware once it detects the TFT, loads or completes touchscreen calibration, and reaches the main loop. **Boot confirmation failed** appears in **Settings** if the image cannot be confirmed. If the TFT is unavailable and the previous image is eligible for rollback, HMSoft restarts into that image.
 
 HMSoft saves the network name and password in NVS after a successful manual connection. The **Wi-Fi** screen shows the saved network name, including after a restart. Tap **Connect** to reuse the saved credentials, or edit the network name or password to connect with new details.
 

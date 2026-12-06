@@ -30,6 +30,13 @@
 namespace services::gameplay {
     /** @brief Maximum number of rounds accepted by configure(). */
     constexpr unsigned MAX_ROUNDS = 9;
+    /**
+     * @brief Checks whether the requested game fits the passage budget for an empty archive.
+     * @param rounds Number of rounds.
+     * @param players Number of participants, including one for solo guest play.
+     * @return True when both counts are positive and within the supported limits.
+     */
+    bool canConfigure(unsigned rounds, std::size_t players);
 
     /** @brief A registered player in the configured turn order. */
     struct Participant {
@@ -58,6 +65,7 @@ namespace services::gameplay {
         std::vector<unsigned long> distinctIntervalsMs;
         /** @brief Whether the passage belongs to a guest. */
         bool guest;
+        /** @brief Whether some all-hit intervals were omitted from this passage record. */
         bool intervalsTruncated;
     };
 
@@ -111,6 +119,7 @@ namespace services::gameplay {
         bool hasInterval = false;
         /** @brief Most recent interval between successive decoded impacts, in milliseconds. */
         unsigned long intervalMs = 0;
+        /** @brief Whether the active passage has exceeded its all-hit history limit. */
         bool intervalsTruncated = false;
         /** @brief Most recent interval between new targets, in milliseconds. Available from count >= 2. */
         unsigned long distinctMs = 0;
@@ -151,6 +160,7 @@ namespace services::gameplay {
      * @param rounds Number of rounds from 1 to MAX_ROUNDS.
      * @param players Participants in turn order, or an empty list for a solo guest.
      * @param weapon Catalogue selection for the game, or an empty selection.
+     * @note The configuration is applied only when canConfigure() accepts the requested counts.
      */
     void configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {});
     /** @return The catalogue selection currently configured for the game. */

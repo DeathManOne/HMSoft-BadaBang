@@ -29,6 +29,7 @@
 namespace ST7796S { class MSP4021; }
 
 namespace screens {
+    /** @brief Displays Wi-Fi setup and edits network details using the MSP4021 keyboard. */
     class Wifi final {
         enum class Field { None, Network, Password };
         Field field = Field::None;
@@ -38,14 +39,36 @@ namespace screens {
         const char* error = nullptr;
 
     public:
+        /** @brief Requests returned by the Wi-Fi screen controls. */
         enum class Action { None, Back, Redraw, Connect, Disconnect };
 
+        /**
+         * @brief Opens the screen with the saved network name and a fresh password field.
+         * @param savedNetwork Network name to display, or an empty string when none is saved.
+         */
         void open(const std::string& savedNetwork);
+        /**
+         * @brief Draws the active keyboard or the Wi-Fi form with the current connection state.
+         * @param tft Display used to render the screen.
+         * @param status Current Wi-Fi connection state.
+         */
         void draw(ST7796S::MSP4021& tft, services::wifi::Status status);
+        /**
+         * @brief Handles Wi-Fi controls and passes key presses to the active keyboard.
+         * @param tft Display and keyboard instance receiving the touch.
+         * @param x Horizontal touch coordinate in pixels.
+         * @param y Vertical touch coordinate in pixels.
+         * @param status Current Wi-Fi connection state.
+         * @return The requested action, or Action::None when no application action is needed.
+         */
         Action handleTouch(ST7796S::MSP4021& tft, int x, int y, services::wifi::Status status);
+        /** @return The selected network name, valid until the name changes or the screen reopens. */
         const char* network() const { return ssid.c_str(); }
+        /** @return The entered password, valid until the password changes or is cleared. */
         const char* passphrase() const { return password.c_str(); }
+        /** @return True when the user explicitly entered a password, including a blank one. */
         bool hasPasswordOverride() const { return passwordEdited; }
+        /** @brief Clears the password draft and restores eligibility to use stored credentials. */
         void clearPassword() { password.clear(); passwordEdited = false; }
     };
 }

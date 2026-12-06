@@ -34,8 +34,15 @@ namespace services::display {
         SavePlayer, UpdatePlayer, SaveWeapon, UpdateWeapon, RetryGameArchive
     };
 
-    /** @brief Initializes the TFT and restores the stored touch calibration if available. */
+    /**
+     * @brief Initializes the TFT and restores the stored touch calibration if available.
+     * @return True when a display controller was detected.
+     */
     bool begin();
+    /** @return True when the touchscreen calibration was loaded or completed. */
+    bool isTouchReady();
+    /** @brief Shows a firmware startup confirmation error on the Settings updates page. */
+    void showFirmwareConfirmationError();
     /** @brief Runs interactive touch calibration and attempts to persist the result. */
     void calibrateTouch();
     /**

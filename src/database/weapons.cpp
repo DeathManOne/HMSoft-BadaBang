@@ -83,15 +83,21 @@ namespace {
         return true;
     }
 
-    void setOptionalNumber(std::string& entry, const char* key, const std::string& value) {
+    bool setOptionalNumber(std::string& entry, const char* key, const std::string& value) {
         const Reader object(entry.c_str());
+        if (!object.valid()) { return false; }
         const char* begin = nullptr;
         const char* end = nullptr;
-        if (object.valueRange(key, begin, end)) {
+        bool duplicate = false;
+        if (object.valueRange(key, begin, end, &duplicate)) {
             entry.replace(begin - entry.c_str(), end - begin, value);
-        } else if (value != "0") {
-            entry.insert(object.closingBrace() - entry.c_str(), std::string(",\"") + key + "\":" + value);
+        } else {
+            if (duplicate) { return false; }
+            if (value != "0") {
+                entry.insert(object.closingBrace() - entry.c_str(), std::string(",\"") + key + "\":" + value);
+            }
         }
+        return true;
     }
 }
 
@@ -180,8 +186,10 @@ bool database::weapons::update(std::string& content, std::size_t index, const st
         }
         entry.replace(begin - entry.c_str(), end - begin, encodedBegin, encodedEnd - encodedBegin);
     }
-    setOptionalNumber(entry, "max_shots", std::to_string(maxShots));
-    setOptionalNumber(entry, "energy_j", formatEnergy(energyMilliJoules));
+    if (!setOptionalNumber(entry, "max_shots", std::to_string(maxShots)) ||
+        !setOptionalNumber(entry, "energy_j", formatEnergy(energyMilliJoules))) {
+        return false;
+    }
     content.replace(offset, length, entry);
     return true;
 }
@@ -199,7 +207,9 @@ bool database::weapons::incrementRoundCount(std::string& content, std::size_t in
     const Reader object(entry.c_str());
     const char* begin = nullptr;
     const char* end = nullptr;
-    if (!object.valueRange("count_game_played", begin, end)) {
+    bool duplicate = false;
+    if (!object.valueRange("count_game_played", begin, end, &duplicate)) {
+        if (duplicate) { return false; }
         content.insert(edit.end - content.c_str() - 1, ",\"count_game_played\":1");
         return true;
     }

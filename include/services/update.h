@@ -26,11 +26,13 @@
 #include "utilities/version.h"
 
 namespace services::update {
+    /** @brief Current phase or result of an OTA check or installation. */
     enum class Status {
         Idle, Checking, UpToDate, Available, Offline, NetworkError, InvalidManifest, Busy,
         Installing, FirmwareUnavailable, SizeMismatch, HashMismatch, FlashFailed, Restarting
     };
 
+    /** @brief Coherent copy of the OTA state, safe to read from the application loop. */
     struct Snapshot {
         Status status = Status::Idle;
         char version[utilities::version::TEXT_SIZE] = {};
@@ -39,7 +41,10 @@ namespace services::update {
         uint8_t progress = 0;
     };
 
+    /** @brief Starts a background HTTPS manifest check when no update operation is running. */
     void check();
+    /** @brief Starts installing an available image and restarts after verification and boot selection succeed. */
     void install();
+    /** @return A copy of the current status, manifest metadata, and installation percentage. */
     Snapshot snapshot();
 }

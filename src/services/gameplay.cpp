@@ -22,6 +22,7 @@
  */
 
 #include "services/gameplay.h"
+#include "services/storage.h"
 #include "games/01.h"
 
 #include <Arduino.h>
@@ -34,6 +35,13 @@ namespace gameplay = services::gameplay;
 namespace {
     // Divide the recording budget among passages so every player gets the same limit.
     constexpr std::size_t GAME_INTERVAL_BUDGET = 4096;
+    // Reserve room for JSON metadata, a fully escaped equipment name, and first-hit intervals.
+    constexpr std::size_t ARCHIVE_HEADER_BYTES = 700;
+    constexpr std::size_t ARCHIVE_PASSAGE_BYTES = 176;
+    constexpr std::size_t INTERVAL_BYTES = 11; // Ten decimal digits and a separator.
+    constexpr std::size_t ARCHIVE_PAYLOAD_BYTES = services::storage::MAX_GAME_FILE_BYTES - ARCHIVE_HEADER_BYTES;
+    constexpr std::size_t MAX_GAME_PASSAGES =
+        ARCHIVE_PAYLOAD_BYTES / (ARCHIVE_PASSAGE_BYTES + (COUNT_TARGET - 1) * INTERVAL_BYTES);
     std::unique_ptr<gameMode01> activeGame;
     unsigned long gameStartMs = 0;
     unsigned long previousGameHitMs = 0;
@@ -124,8 +132,12 @@ const gameplay::WeaponSelection& gameplay::weapon() {
     return selectedWeapon;
 }
 
+bool gameplay::canConfigure(unsigned rounds, std::size_t players) {
+    return rounds > 0 && rounds <= MAX_ROUNDS && players > 0 && players <= MAX_GAME_PASSAGES / rounds;
+}
+
 void gameplay::configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon) {
-    if (activeGame || rounds == 0 || rounds > MAX_ROUNDS) { return; }
+    if (activeGame || !canConfigure(rounds, std::max<std::size_t>(1, players.size()))) { return; }
     roundCount = rounds;
     participants = players;
     selectedWeapon = weapon;
@@ -147,8 +159,9 @@ void gameplay::start() {
         completedPassages.clear();
     }
     resetSnapshot(round, player);
-    passageIntervalLimit = GAME_INTERVAL_BUDGET /
-        (static_cast<std::size_t>(state.roundCount) * state.playerCount);
+    const auto passages = static_cast<std::size_t>(state.roundCount) * state.playerCount;
+    const auto archiveIntervals = (ARCHIVE_PAYLOAD_BYTES / passages - ARCHIVE_PASSAGE_BYTES) / INTERVAL_BYTES;
+    passageIntervalLimit = std::min(GAME_INTERVAL_BUDGET / passages, archiveIntervals);
     passageIntervalsMs.clear();
     passageDistinctIntervalsMs.clear();
     gameStartMs = millis();

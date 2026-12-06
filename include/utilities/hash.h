@@ -56,7 +56,7 @@ namespace utilities::hash {
     bool normalizeSha256Text(const char* input, char* output, size_t size);
 
     /**
-     * Incremental SHA-256 hashing context.
+     * @brief Incremental SHA-256 hashing context.
      */
     class Sha256 final {
         public:

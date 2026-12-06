@@ -34,14 +34,22 @@
 ### Changed
 
 - Removed unused game methods, legacy NVS functions, and text and JSON helpers.
+- Limited stored all-hit intervals to 4,096 per game, shared across passages. The TFT and SD history identify passages with partial interval records.
+- Limited Mode 01 to 310 passages per game and adjusted the interval budget so each supported setup fits an empty 64 KiB game archive.
 
 ### Fixed
 
 - Reassembled fragmented BLE messages from characteristic `FFE1` before decoding impacts from the four targets.
 - Filtered repeated messages from a held target. Each target rearms after 500 ms without another message from it.
 - Allowed new games to be appended to UTF-8 archives with a byte-order mark and enforced the archive size limit during serialization.
+- Deferred OTA boot confirmation until the TFT is detected, touchscreen calibration is ready, and the main loop starts. Settings reports confirmation errors, and rollback remains available when the previous image is eligible.
+- Reported which statistics reset step failed and which counter resets had already been saved.
+- Rejected weapon edits or round-counter updates when a field being changed appears more than once in the SD catalogue.
+- Rejected player edits, round-counter increments, and statistics resets when an affected field is duplicated.
+- Moved Bluetooth reconnection into a background task so the touchscreen and live timer can keep updating during an attempt.
 
 ### Documentation
 
 - Documented the firmware headers in English with Doxygen comments covering parameters, return values, and usage constraints.
 - Updated the README project structure to include the shared interval view, catalogue editor, and deletion confirmation screen.
+- Reorganized the README to follow the RoverQTH layout and added hardware, dependencies, and configuration references.

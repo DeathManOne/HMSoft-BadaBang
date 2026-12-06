@@ -1,5 +1,5 @@
 /*
- * src/screens/gameSelection.h
+ * src/screens/gameSelection.cpp
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
@@ -73,7 +73,7 @@ namespace {
 
 void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsigned playerCount,
                                    unsigned playerSlot, const std::string& player,
-                                   bool canSelectPlayer, bool canChangeCount,
+                                   bool canSelectPlayer, bool canChangeCount, bool canAddPlayer, bool canAddRound,
                                    const std::string& weapon, bool canSelectWeapon, bool fullRedraw) {
     const uint16_t background = tft.rgb(17, 26, 38);
     const uint16_t tile = tft.rgb(40, 54, 72);
@@ -89,7 +89,9 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
         tft.textCenterLeft(24, 96, 220, 42, "Number of players");
         tft.textCenterLeft(24, 146, 220, 42, "Number of rounds");
         FEWER.draw(tft, tile, "-");
-        MORE.draw(tft, tile, "+");
+    }
+    if (fullRedraw || canAddRound != previousCanAddRound) {
+        MORE.draw(tft, canAddRound ? tile : background, canAddRound ? "+" : "");
     }
     if (fullRedraw || canSelectWeapon != previousCanSelectWeapon) {
         PREVIOUS_WEAPON.draw(tft, canSelectWeapon ? tile : background, canSelectWeapon ? "<" : "");
@@ -101,11 +103,12 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
     if (fullRedraw || canChangeCount != previousCanChangeCount) {
         if (canChangeCount) {
             FEWER_PLAYERS.draw(tft, tile, "-");
-            MORE_PLAYERS.draw(tft, tile, "+");
         } else {
             tft.rectFill(250, 96, 50, 42, background);
-            tft.rectFill(406, 96, 50, 42, background);
         }
+    }
+    if (fullRedraw || canAddPlayer != previousCanAddPlayer) {
+        MORE_PLAYERS.draw(tft, canAddPlayer ? tile : background, canAddPlayer ? "+" : "");
     }
     if (fullRedraw || playerCount != previousPlayerCount) {
         char number[12];
@@ -140,6 +143,8 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
     previousPlayer = player;
     previousCanSelectPlayer = canSelectPlayer;
     previousCanChangeCount = canChangeCount;
+    previousCanAddPlayer = canAddPlayer;
+    previousCanAddRound = canAddRound;
     previousWeapon = weapon;
     previousCanSelectWeapon = canSelectWeapon;
 }

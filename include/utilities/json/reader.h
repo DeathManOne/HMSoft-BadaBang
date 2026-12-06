@@ -37,7 +37,7 @@ namespace utilities::json {
             bool _valid;
 
             Reader(const char* begin, const char* end);
-            bool _findValue(const char* key, const char* &begin, const char* &end) const;
+            bool _findValue(const char* key, const char* &begin, const char* &end, bool* duplicate = nullptr) const;
             static void _skipSpaces  (const char* &cursor, const char* end);
             static bool _skipString  (const char* &cursor, const char* end);
             static bool _skipNumber  (const char* &cursor, const char* end);
@@ -80,11 +80,13 @@ namespace utilities::json {
              * @param key Property name.
              * @param begin First byte of the value on success.
              * @param end First byte after the value on success.
+             * @param duplicate Optional output set to true when the property occurs more than once.
              * @return True when the property was found exactly once.
              * @note The returned pointers refer to the input buffer and require it to remain unchanged.
              */
-            bool valueRange(const char* key, const char*& begin, const char*& end) const {
-                return _findValue(key, begin, end);
+            bool valueRange(const char* key, const char*& begin, const char*& end,
+                            bool* duplicate = nullptr) const {
+                return _findValue(key, begin, end, duplicate);
             }
 
             /** @return A pointer to the closing brace in the input buffer, or nullptr for an invalid object. */

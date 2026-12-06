@@ -31,5 +31,9 @@ namespace core::boot {
      * @param onHit Callback that receives decoded target impacts.
      */
     void run(services::bluetooth::HitHandler onHit);
+    /**
+     * @brief Confirms a pending OTA image after display and touch initialization.
+     * @note Call from the main loop. A missing TFT triggers rollback when a previous image is eligible.
+     */
     void confirmFirmwareStartup();
 }

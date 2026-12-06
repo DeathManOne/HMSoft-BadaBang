@@ -31,6 +31,7 @@
 #include <atomic>
 #include <cstring>
 #include <freertos/queue.h>
+#include <freertos/task.h>
 #include <vector>
 
 namespace bluetooth = services::bluetooth;
@@ -48,6 +49,8 @@ namespace {
     bool targetSignalReceived = false;
     unsigned long lastAutoAttempt = 0;
     std::string lastPeer;
+    std::string reconnectAddress;
+    std::atomic<bluetooth::ReconnectStatus> reconnectStatus{bluetooth::ReconnectStatus::Idle};
 
     std::vector<bluetooth::ScanResult> discoveredDevices;
 
@@ -164,7 +167,7 @@ namespace {
         return client;
     }
 
-    bool connectToPeer(const std::string& address) {
+    void resetReceiveState() {
         targetFrameLength = 0;
         targetSignalReceived = false;
         if (bleEvents != nullptr) { xQueueReset(bleEvents); }
@@ -172,9 +175,13 @@ namespace {
         for (auto& target : targets) {
             target = {};
         }
-        const bool connected = bluetoothClient().connect(address, DEFAULT_MTU, SCAN_SECONDS, CONNECT_SECONDS);
-        lastAutoAttempt = millis();
-        return connected;
+    }
+
+    void reconnectTask(void*) {
+        const bool connected = bluetoothClient().connect(reconnectAddress, DEFAULT_MTU, SCAN_SECONDS, CONNECT_SECONDS);
+        reconnectStatus.store(connected ? bluetooth::ReconnectStatus::Connected : bluetooth::ReconnectStatus::Failed,
+                              std::memory_order_release);
+        vTaskDelete(nullptr);
     }
 
     void scanDevices() {
@@ -210,7 +217,7 @@ void bluetooth::begin(HitHandler handler) {
 }
 
 bool bluetooth::isConnected() {
-    return bluetoothClient().isConnected();
+    return !reconnectPending() && bluetoothClient().isConnected();
 }
 
 bool bluetooth::hasTargetSignal() {
@@ -229,16 +236,16 @@ unsigned bluetooth::targetRearmingMask() {
 }
 
 void bluetooth::receive() {
-    drainBleEvents();
+    if (!reconnectPending()) { drainBleEvents(); }
 }
 
 bool bluetooth::autoReconnectDue() {
-    return autoConnect && !autoConnectPaused && !lastPeer.empty() &&
+    return !reconnectPending() && autoConnect && !autoConnectPaused && !lastPeer.empty() &&
            !bluetoothClient().isConnected() && millis() - lastAutoAttempt >= AUTO_RETRY_MS;
 }
 
 void bluetooth::scan() {
-    scanDevices();
+    if (!reconnectPending()) { scanDevices(); }
 }
 
 const std::vector<bluetooth::ScanResult>& bluetooth::scanResults() {
@@ -246,11 +253,13 @@ const std::vector<bluetooth::ScanResult>& bluetooth::scanResults() {
 }
 
 bool bluetooth::connectScanned(unsigned long selection) {
-    if (selection == 0 || selection > discoveredDevices.size()) {
+    if (reconnectPending() || selection == 0 || selection > discoveredDevices.size()) {
         return false;
     }
     const std::string address = discoveredDevices[selection - 1].address;
-    const bool connected = connectToPeer(address);
+    resetReceiveState();
+    const bool connected = bluetoothClient().connect(address, DEFAULT_MTU, SCAN_SECONDS, CONNECT_SECONDS);
+    lastAutoAttempt = millis();
     if (connected) {
         autoConnectPaused = false;
         if (address != lastPeer || !lastPeerSaved) {
@@ -261,14 +270,35 @@ bool bluetooth::connectScanned(unsigned long selection) {
     return connected;
 }
 
-bool bluetooth::reconnect() {
-    if (bluetoothClient().isConnected()) { return true; }
-    if (lastPeer.empty() || !connectToPeer(lastPeer)) { return false; }
-    autoConnectPaused = false;
+bool bluetooth::startReconnect() {
+    if (reconnectPending() || lastPeer.empty() || bluetoothClient().isConnected()) { return false; }
+    resetReceiveState();
+    reconnectAddress = lastPeer;
+    reconnectStatus.store(ReconnectStatus::Connecting, std::memory_order_release);
+    if (xTaskCreate(reconnectTask, "ble-reconnect", 8192, nullptr, 1, nullptr) != pdPASS) {
+        reconnectStatus.store(ReconnectStatus::Idle, std::memory_order_release);
+        lastAutoAttempt = millis();
+        return false;
+    }
     return true;
 }
 
+bool bluetooth::reconnectPending() {
+    return reconnectStatus.load(std::memory_order_acquire) != ReconnectStatus::Idle;
+}
+
+bluetooth::ReconnectStatus bluetooth::pollReconnect() {
+    const auto result = reconnectStatus.load(std::memory_order_acquire);
+    if (result == ReconnectStatus::Idle || result == ReconnectStatus::Connecting) { return result; }
+    lastAutoAttempt = millis();
+    if (result == ReconnectStatus::Connected) { autoConnectPaused = false; }
+    else { resetReceiveState(); }
+    reconnectStatus.store(ReconnectStatus::Idle, std::memory_order_release);
+    return result;
+}
+
 void bluetooth::disconnect() {
+    if (reconnectPending()) { return; }
     autoConnectPaused = true;
     targetSignalReceived = false;
     Bluetooth::client& client = bluetoothClient();

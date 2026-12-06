@@ -43,7 +43,7 @@ namespace services::bluetooth {
      * @param handler Impact callback invoked by receive(), or nullptr to suppress dispatch.
      */
     void begin(HitHandler handler);
-    /** @return True while the BLE client reports an active link. */
+    /** @return True when the BLE client reports an active link outside a pending reconnect attempt. */
     bool isConnected();
     /**
      * @return True after a valid target frame has been decoded. A connection attempt or manual disconnect resets the flag.
@@ -69,11 +69,20 @@ namespace services::bluetooth {
      * @return True when the BLE link was established, even if saving the address in NVS failed.
      */
     bool connectScanned(unsigned long selection);
+    /** @brief State or completion result of a background reconnect attempt. */
+    enum class ReconnectStatus { Idle, Connecting, Connected, Failed };
     /**
-     * @brief Attempts to reconnect to the last known peripheral.
-     * @return True when the client is already connected or the attempt establishes a link.
+     * @brief Starts a background connection attempt to the last known peripheral.
+     * @return True when the reconnect task was started.
      */
-    bool reconnect();
+    bool startReconnect();
+    /** @return True while an attempt is running or its result awaits polling. */
+    bool reconnectPending();
+    /**
+     * @brief Collects a completed reconnect result on the application loop.
+     * @return Current state, or Connected or Failed once when a completed result is consumed.
+     */
+    ReconnectStatus pollReconnect();
     /** @brief Requests link closure and pauses automatic attempts until reconnect or a setting change. */
     void disconnect();
     /** @return True when the automatic connection setting is enabled, including when attempts are paused. */

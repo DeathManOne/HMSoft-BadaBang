@@ -54,7 +54,8 @@ Reader::Reader(const char* const begin, const char* const end) : _begin(begin), 
     _valid = true;
 }
 
-bool Reader::_findValue(const char* const key, const char*& begin, const char*& end) const {
+bool Reader::_findValue(const char* const key, const char*& begin, const char*& end, bool* duplicate) const {
+    if (duplicate) { *duplicate = false; }
     if (!_valid || key == nullptr || key[0] == '\0') { return false; }
 
     const char* cursor          = _begin + 1;
@@ -86,8 +87,10 @@ bool Reader::_findValue(const char* const key, const char*& begin, const char*& 
         )) { --valueEnd; }
 
         if (matches) {
-            if (foundBegin != nullptr)
-                { return false; }
+            if (foundBegin != nullptr) {
+                if (duplicate) { *duplicate = true; }
+                return false;
+            }
             foundBegin = valueBegin;
             foundEnd   = valueEnd;
         }

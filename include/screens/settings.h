@@ -66,6 +66,11 @@ namespace screens {
          * @param label Text that must remain valid until replaced, or nullptr to show archive usage.
          */
         void setDataStatus(const char* label) { dataStatus = label; updateDirty = true; }
+        /**
+         * @brief Updates the status and installation control on the updates page.
+         * @param label Text that remains valid until replaced, or nullptr to clear it.
+         * @param available Whether an update is ready to install.
+         */
         void setUpdateStatus(const char* label, bool available) {
             updateStatus = label;
             updateDirty = true;

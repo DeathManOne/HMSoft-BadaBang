@@ -169,7 +169,9 @@ namespace {
 
         const char* begin = nullptr;
         const char* end = nullptr;
-        if (!object.valueRange("count_game_played", begin, end)) {
+        bool duplicate = false;
+        if (!object.valueRange("count_game_played", begin, end, &duplicate)) {
+            if (duplicate) { return false; }
             const char* brace = object.closingBrace();
             round.edits.push_back({brace, brace, ",\"count_game_played\":1"});
             return true;
@@ -191,9 +193,11 @@ namespace {
         const Reader destination(entry.c_str());
         const char* begin = nullptr;
         const char* end = nullptr;
-        if (destination.valueRange(key, begin, end)) {
+        bool duplicate = false;
+        if (destination.valueRange(key, begin, end, &duplicate)) {
             entry.replace(begin - entry.c_str(), end - begin, incomingBegin, incomingEnd - incomingBegin);
         } else {
+            if (duplicate) { return false; }
             const size_t offset = destination.closingBrace() - entry.c_str();
             entry.insert(offset, std::string(",\"") + key + "\":" + std::string(incomingBegin, incomingEnd));
         }

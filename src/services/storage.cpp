@@ -130,10 +130,11 @@ namespace {
     bool locateCounter(const utilities::json::Reader& entry, void* context) {
         const char* begin = nullptr;
         const char* end = nullptr;
-        if (entry.valueRange("count_game_played", begin, end) && (end - begin != 1 || *begin != '0')) {
+        bool duplicate = false;
+        if (entry.valueRange("count_game_played", begin, end, &duplicate) && (end - begin != 1 || *begin != '0')) {
             static_cast<CounterRanges*>(context)->values.emplace_back(begin, end);
         }
-        return true;
+        return !duplicate;
     }
 
     bool zeroCounters(std::string& content, const char* array, bool& changed) {

@@ -26,14 +26,38 @@
 #include <string>
 
 namespace services::wifi {
+    /** @brief Connection state, including whether new credentials could be saved. */
     enum class Status { Offline, Connecting, Connected, ConnectedSaveFailed, Failed };
 
+    /** @brief Loads the startup setting and attempts to connect to the saved network when enabled. */
     void begin();
+    /** @return True when automatic Wi-Fi connection is enabled at startup. */
     bool autoConnectEnabled();
+    /**
+     * @brief Saves the startup setting and attempts a connection when enabled while offline.
+     * @param enabled Whether to use the saved network automatically at startup.
+     * @return True when the setting was saved.
+     */
     bool setAutoConnect(bool enabled);
+    /**
+     * @brief Starts a connection and saves the supplied credentials if it succeeds.
+     * @param ssid Null-terminated network name.
+     * @param password Null-terminated password, or an empty string for an open network.
+     */
     void connect(const char* ssid, const char* password);
+    /** @return The network name saved in NVS, or an empty string when unavailable. */
     std::string savedNetwork();
+    /**
+     * @brief Starts a connection using the stored credentials.
+     * @param expectedNetwork Network name that must match the saved name, or nullptr to accept any saved network.
+     * @return True if a connection attempt was started or one was already in progress.
+     */
     bool connectSaved(const char* expectedNetwork = nullptr);
+    /** @brief Disconnects the current Wi-Fi session while retaining the stored credentials. */
     void disconnect();
+    /**
+     * @brief Refreshes the connection state, enforces the timeout, and saves new credentials on success.
+     * @return Current Wi-Fi connection state.
+     */
     Status poll();
 }
