@@ -36,4 +36,5 @@ public:
      * @param number One-based target number.
      */
     void targetTouched(int playerPosition, int number) override;
+    int nextTarget(int playerPosition) const override;
 };

@@ -34,10 +34,12 @@ namespace utilities::hash {
      */
     constexpr size_t SHA256_DIGEST_SIZE = 32;
 
+    constexpr size_t SHA256_HEX_LENGTH = SHA256_DIGEST_SIZE * 2;
+
     /**
      * Size of a null-terminated SHA-256 hexadecimal string.
      */
-    constexpr size_t SHA256_TEXT_SIZE   = SHA256_DIGEST_SIZE * 2 + 1;
+    constexpr size_t SHA256_TEXT_SIZE = SHA256_HEX_LENGTH + 1;
 
     /**
      * Checks whether a string is a valid SHA-256 hash.

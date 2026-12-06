@@ -22,11 +22,13 @@
  */
 
 #include "screens/removeEntry.h"
+#include "screens/palette.h"
+#include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 
 namespace {
     constexpr int CONFIRM_X = 24;
@@ -50,31 +52,24 @@ void screens::RemoveEntry::showError(const char* message) {
 void screens::RemoveEntry::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (!fullRedraw) {
         if (errorDirty) {
-            tft.rectFill(24, 162, 432, 36, tft.rgb(17, 26, 38));
+            tft.rectFill(24, 162, 432, 36, screens::palette::background(tft));
             if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
         }
         errorDirty = false;
         return;
     }
     errorDirty = false;
-    tft.fillScreen(tft.rgb(17, 26, 38));
-    tft.setTextColor(tft.rgb(245, 248, 252));
-    tft.setFont(ST7796S::DejaVuSans_Bold_24);
-    tft.textCenterLeft(24, 20, 260, 40, "Confirm deletion");
+    tft.fillScreen(screens::palette::background(tft));
+    tft.setTextColor(screens::palette::text(tft));
+    screens::menuGrid::drawTitle(tft, "Confirm deletion");
     tft.setFont(ST7796S::DejaVuSans_16);
-    tft.rectFill(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, tft.rgb(40, 54, 72));
-    tft.textCenter(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, "Cancel");
+    headerButton::draw(tft, screens::palette::tile(tft), "Cancel");
     auto label = name;
-    while (!label.empty() && tft.textWidth(label.c_str()) > 432) {
-        auto end = label.size() - 1;
-        while (end > 0 && (static_cast<unsigned char>(label[end]) & 0xC0U) == 0x80U) { --end; }
-        label.resize(end);
-    }
+    screens::catalogLayout::fitText(tft, label, 432);
     tft.textCenterLeft(24, 80, 432, 40, label.c_str());
     if (!details.empty()) { tft.textCenterLeft(24, 125, 432, 32, details.c_str()); }
     if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
-    tft.rectFill(CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT, tft.rgb(143, 57, 48));
-    tft.textCenter(CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT, "Delete");
+    menuGrid::drawButton(tft, {CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT}, screens::palette::destructive(tft), "Delete");
 }
 
 screens::RemoveEntry::Action screens::RemoveEntry::handleTouch(int x, int y) const {

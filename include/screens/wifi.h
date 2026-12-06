@@ -36,7 +36,7 @@ namespace screens {
         std::string ssid;
         std::string password;
         bool passwordEdited = false;
-        const char* error = nullptr;
+        std::string error;
 
     public:
         /** @brief Requests returned by the Wi-Fi screen controls. */

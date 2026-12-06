@@ -24,8 +24,13 @@
 #include "games/02.h"
 
 void gameMode02::targetTouched(int playerPosition, int number) {
-    const int nextTarget = countPlayerTargets(playerPosition) + 1;
-    if (number == nextTarget && _TARGETS->count(number) != 0) {
+    const int required = nextTarget(playerPosition);
+    if (required != 0 && number == required) {
         game::targetTouched(playerPosition, number);
     }
+}
+
+int gameMode02::nextTarget(int playerPosition) const {
+    const int required = countPlayerTargets(playerPosition) + 1;
+    return _TARGETS->count(required) != 0 ? required : 0;
 }

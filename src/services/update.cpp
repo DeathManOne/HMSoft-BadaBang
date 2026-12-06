@@ -215,18 +215,21 @@ namespace {
         }
         vTaskDelete(nullptr);
     }
+
+    void startUpdateTask(TaskFunction_t task, const char* name) {
+        if (xTaskCreate(task, name, 8192, nullptr, 1, nullptr) != pdPASS) {
+            publish(failure(Status::Busy));
+        }
+    }
 }
 
 void services::update::check() {
     portENTER_CRITICAL(&lock);
-    const bool running = state.status == Status::Checking || state.status == Status::Installing ||
-                         state.status == Status::Restarting;
+    const bool running = state.status == Status::Checking || isInstallingOrRestarting(state.status);
     if (!running) { state = failure(Status::Checking); }
     portEXIT_CRITICAL(&lock);
     if (running) { return; }
-    if (xTaskCreate(checkTask, "ota-check", 8192, nullptr, 1, nullptr) != pdPASS) {
-        publish(failure(Status::Busy));
-    }
+    startUpdateTask(checkTask, "ota-check");
 }
 
 void services::update::install() {
@@ -235,9 +238,7 @@ void services::update::install() {
     if (available) { state.status = Status::Installing; }
     portEXIT_CRITICAL(&lock);
     if (!available) { return; }
-    if (xTaskCreate(installTask, "ota-install", 8192, nullptr, 1, nullptr) != pdPASS) {
-        publish(failure(Status::Busy));
-    }
+    startUpdateTask(installTask, "ota-install");
 }
 
 Snapshot services::update::snapshot() {

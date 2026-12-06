@@ -55,7 +55,7 @@ namespace HMSoft {
             if (gameplay::recordHit(target, timeMs)) {
                 display::invalidate();
                 const auto& state = gameplay::snapshot();
-                if (state.complete && state.player == state.playerCount) {
+                if (state.roundComplete()) {
                     const auto& passages = gameplay::passageResults();
                     const bool playersSaved = storage::countCompletedRound(state.round, passages);
                     const auto& weapon = gameplay::weapon();
@@ -157,7 +157,7 @@ namespace HMSoft {
                 break;
             case display::TouchAction::RetryGameArchive: {
                 const auto& state = gameplay::snapshot();
-                if (!state.gameComplete() || state.archiveStatus == gameplay::ArchiveStatus::Saved) { break; }
+                if (!state.gameComplete() || !gameplay::canRetryArchive(state.archiveStatus)) { break; }
 
                 const auto previousResult = state.archiveStatus;
                 gameplay::setArchiveResult(gameplay::ArchiveStatus::Pending);

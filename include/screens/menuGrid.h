@@ -23,6 +23,10 @@
 
 #pragma once
 
+#include <cstdint>
+
+namespace ST7796S { class MSP4021; }
+
 /** @brief Shared two-by-two button layout for the Home and Settings screens. */
 namespace screens::menuGrid {
     /** @brief Rectangular bounds of a menu button in pixels. */
@@ -47,4 +51,15 @@ namespace screens::menuGrid {
     constexpr Cell TOP_RIGHT{248, 102, 208, 66};    ///< Upper-right button bounds.
     constexpr Cell BOTTOM_LEFT{24, 190, 208, 66};   ///< Lower-left button bounds.
     constexpr Cell BOTTOM_RIGHT{248, 190, 208, 66}; ///< Lower-right button bounds.
+    constexpr Cell BOTTOM_ACTION{24, 246, 432, 50};
+
+    constexpr int TARGET_WIDTH = 102;
+    constexpr int TARGET_GAP = 8;
+
+    constexpr Cell targetCell(int index, int y) {
+        return {BOTTOM_ACTION.x + index * (TARGET_WIDTH + TARGET_GAP), y, TARGET_WIDTH, 62};
+    }
+
+    void drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
+    void drawTitle(ST7796S::MSP4021& tft, const char* title);
 }

@@ -22,70 +22,97 @@
  */
 
 #include "screens/catalogLayout.h"
+#include "screens/palette.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 
 namespace layout = screens::catalogLayout;
 
 namespace {
-    void drawButton(ST7796S::MSP4021& tft, int x, int width, const char* text) {
-        tft.rectFill(x, layout::BUTTON_Y, width, layout::BUTTON_H, tft.rgb(40, 54, 72));
-        tft.textCenter(x, layout::BUTTON_Y, width, layout::BUTTON_H, text);
+    constexpr int LIST_X = 24;
+    constexpr int LIST_WIDTH = 432;
+
+    void drawPageArrows(ST7796S::MSP4021& tft, bool hasPrevious, bool hasNext) {
+        if (hasPrevious) { layout::drawBottomButton(tft, layout::PREVIOUS_X, layout::NAV_W, "<"); }
+        if (hasNext) { layout::drawBottomButton(tft, layout::NEXT_X, layout::NAV_W, ">"); }
     }
 }
 
+void layout::drawBottomButton(ST7796S::MSP4021& tft, int x, int width, const char* text) {
+    screens::menuGrid::drawButton(tft, {x, BUTTON_Y, width, BUTTON_H}, screens::palette::tile(tft), text);
+}
+
 void layout::drawFrame(ST7796S::MSP4021& tft, const char* title, const char* prompt, const char* navigationLabel) {
-    tft.fillScreen(tft.rgb(17, 26, 38));
-    tft.setTextColor(tft.rgb(245, 248, 252));
-    tft.setFont(ST7796S::DejaVuSans_Bold_24);
-    tft.textCenterLeft(24, 20, 260, 40, title);
+    tft.fillScreen(screens::palette::background(tft));
+    tft.setTextColor(screens::palette::text(tft));
+    screens::menuGrid::drawTitle(tft, title);
     tft.setFont(ST7796S::DejaVuSans_16);
-    namespace button = screens::headerButton;
-    tft.rectFill(button::X, button::Y, button::WIDTH, button::HEIGHT, tft.rgb(40, 54, 72));
-    tft.textCenter(button::X, button::Y, button::WIDTH, button::HEIGHT, navigationLabel);
+    screens::headerButton::draw(tft, screens::palette::tile(tft), navigationLabel);
     if (prompt) { drawPrompt(tft, prompt); }
     clearList(tft);
 }
 
 void layout::drawPrompt(ST7796S::MSP4021& tft, const char* prompt) {
-    tft.rectFill(24, 60, 432, 17, tft.rgb(17, 26, 38));
+    tft.rectFill(24, 60, 432, 17, screens::palette::background(tft));
     if (prompt) { tft.textCenterLeft(24, 60, 432, 17, prompt); }
 }
 
+std::size_t layout::rowAt(int x, int y, int firstRowY, int rowHeight) {
+    if (x < LIST_X || x >= LIST_X + LIST_WIDTH ||
+        y < firstRowY || y >= rowY(ROWS, firstRowY, rowHeight)) {
+        return ROWS;
+    }
+    return static_cast<std::size_t>((y - firstRowY) / rowHeight);
+}
+
 void layout::clearList(ST7796S::MSP4021& tft) {
-    tft.rectFill(24, 77, 432, 150, tft.rgb(40, 54, 72));
+    tft.rectFill(LIST_X, 77, LIST_WIDTH, 150, screens::palette::tile(tft));
 }
 
 void layout::clearResultRows(ST7796S::MSP4021& tft) {
-    tft.rectFill(24, 110, 432, 117, tft.rgb(40, 54, 72));
+    tft.rectFill(LIST_X, RESULT_ROW_Y, LIST_WIDTH, 117, screens::palette::tile(tft));
+}
+
+bool layout::changePageAt(int x, std::size_t& page, std::size_t count) {
+    if (x >= PREVIOUS_X && x < PREVIOUS_X + NAV_W && hasPreviousPage(page)) {
+        --page;
+        return true;
+    }
+    if (x >= NEXT_X && x < NEXT_X + NAV_W && hasNextPage(page, count)) {
+        ++page;
+        return true;
+    }
+    return false;
 }
 
 void layout::drawNavigation(ST7796S::MSP4021& tft, std::size_t page, std::size_t count) {
-    tft.rectFill(PREVIOUS_X, BUTTON_Y, NEXT_X + NAV_W - PREVIOUS_X, BUTTON_H, tft.rgb(17, 26, 38));
-    if (page > 0) { drawButton(tft, PREVIOUS_X, NAV_W, "<"); }
-    if ((page + 1) * ROWS < count) { drawButton(tft, NEXT_X, NAV_W, ">"); }
+    tft.rectFill(PREVIOUS_X, BUTTON_Y, NEXT_X + NAV_W - PREVIOUS_X, BUTTON_H, screens::palette::background(tft));
+    drawPageArrows(tft, hasPreviousPage(page), hasNextPage(page, count));
+}
+
+void layout::fitText(ST7796S::MSP4021& tft, std::string& text, int width) {
+    while (!text.empty() && tft.textWidth(text.c_str()) > width) {
+        auto end = text.size() - 1;
+        while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0U) == 0x80U) { --end; }
+        text.resize(end);
+    }
 }
 
 void layout::drawRow(ST7796S::MSP4021& tft, std::size_t row, std::string name, const char* details) {
     const int nameWidth = 390 - tft.textWidth(details);
-    while (!name.empty() && tft.textWidth(name.c_str()) > nameWidth) {
-        auto end = name.size() - 1;
-        while (end > 0 && (static_cast<unsigned char>(name[end]) & 0xC0U) == 0x80U) { --end; }
-        name.resize(end);
-    }
-    const int y = ROW_Y + static_cast<int>(row) * ROW_H;
+    fitText(tft, name, nameWidth);
+    const int y = rowY(row);
     if (!name.empty()) { tft.textCenterLeft(40, y, nameWidth, 32, name.c_str()); }
     tft.textCenterRight(40, y, 400, 32, details);
 }
 
 void layout::drawButtons(ST7796S::MSP4021& tft, bool canAdd, bool hasEntries, bool deleting,
                          bool hasPrevious, bool hasNext) {
-    tft.rectFill(24, BUTTON_Y, 432, BUTTON_H, tft.rgb(17, 26, 38));
-    if (canAdd) { drawButton(tft, ADD_X, ADD_W, "Add"); }
-    if (hasEntries) { drawButton(tft, REMOVE_X, REMOVE_W, deleting ? "Cancel" : "Delete"); }
-    if (hasPrevious) { drawButton(tft, PREVIOUS_X, NAV_W, "<"); }
-    if (hasNext) { drawButton(tft, NEXT_X, NAV_W, ">"); }
+    tft.rectFill(24, BUTTON_Y, 432, BUTTON_H, screens::palette::background(tft));
+    if (canAdd) { drawBottomButton(tft, ADD_X, ADD_W, "Add"); }
+    if (hasEntries) { drawBottomButton(tft, REMOVE_X, REMOVE_W, deleting ? "Cancel" : "Delete"); }
+    drawPageArrows(tft, hasPrevious, hasNext);
 }

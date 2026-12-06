@@ -41,15 +41,15 @@ namespace {
             output[digestIndex * 2 + 1] = HEX_CHARACTERS[static_cast<size_t>(value & 0x0FU)];
         }
 
-        output[hash::SHA256_TEXT_SIZE - 1] = '\0';
+        output[hash::SHA256_HEX_LENGTH] = '\0';
         return true;
     }
 }
 
 bool hash::isSha256Text(const char* const value) {
-    if (value == nullptr || std::strlen(value) != SHA256_TEXT_SIZE - 1) { return false; }
+    if (value == nullptr || std::strlen(value) != SHA256_HEX_LENGTH) { return false; }
 
-    for (size_t characterIndex = 0; characterIndex < SHA256_TEXT_SIZE - 1; ++characterIndex) {
+    for (size_t characterIndex = 0; characterIndex < SHA256_HEX_LENGTH; ++characterIndex) {
         const unsigned char character = static_cast<unsigned char>(value[characterIndex]);
         if (!std::isxdigit(character))
             { return false; }
@@ -64,10 +64,10 @@ bool hash::normalizeSha256Text(const char* const input, char* const output, cons
     if (!isSha256Text(input) || size < SHA256_TEXT_SIZE)
         { return false; }
 
-    for (size_t characterIndex = 0; characterIndex < SHA256_TEXT_SIZE - 1; ++characterIndex)
+    for (size_t characterIndex = 0; characterIndex < SHA256_HEX_LENGTH; ++characterIndex)
         { output[characterIndex] = static_cast<char>(std::tolower(static_cast<unsigned char>(input[characterIndex]))); }
 
-    output[SHA256_TEXT_SIZE - 1] = '\0';
+    output[SHA256_HEX_LENGTH] = '\0';
     return true;
 }
 

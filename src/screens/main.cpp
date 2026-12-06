@@ -22,7 +22,12 @@
  */
 
 #include "screens/main.h"
+#include "screens/palette.h"
+#include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
+#include "utilities/duration.h"
+#include "utilities/targetMask.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
@@ -31,21 +36,13 @@
 #include <cstring>
 
 namespace {
-    constexpr int BUTTON_X = 24;
-    constexpr int BUTTON_Y = 246;
-    constexpr int BUTTON_WIDTH = 432;
-    constexpr int BUTTON_HEIGHT = 50;
     constexpr int STATUS_X = 174;
     constexpr int STATUS_WIDTH = 110;
     constexpr int SUMMARY_Y = 298;
     constexpr int SUMMARY_HEIGHT = 22;
 
     void drawSummaryLabel(ST7796S::MSP4021& tft, int x, int width, std::string label) {
-        while (!label.empty() && tft.textWidth(label.c_str()) > width - 7) {
-            size_t end = label.size() - 1;
-            while (end > 0 && (static_cast<unsigned char>(label[end]) & 0xC0U) == 0x80U) { --end; }
-            label.resize(end);
-        }
+        screens::catalogLayout::fitText(tft, label, width - 7);
         if (!label.empty()) { tft.textCenter(x, SUMMARY_Y, width, SUMMARY_HEIGHT, label.c_str()); }
     }
 
@@ -53,8 +50,7 @@ namespace {
                       bool available, unsigned long durationMs) {
         char value[24] = "--";
         if (available) {
-            std::snprintf(value, sizeof(value), "%lu . %03lu sec",
-                          durationMs / 1000UL, durationMs % 1000UL);
+            utilities::duration::format(value, sizeof(value), durationMs);
         }
         tft.rectFill(299, y, 157, 34, background);
         tft.textCenterRight(299, y, 157, 34, value);
@@ -64,10 +60,10 @@ namespace {
 void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapshot& gameDisplay, bool connected,
                          bool running, unsigned long liveElapsedMs, bool touchReady, bool targetSignal, const char* reconnectStatus,
                          bool fullRedraw) {
-    const uint16_t background = tft.rgb(17, 26, 38);
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    const uint16_t accent = tft.rgb(0, 112, 99);
-    const uint16_t white = tft.rgb(245, 248, 252);
+    const uint16_t background = screens::palette::background(tft);
+    const uint16_t tile = screens::palette::tile(tft);
+    const uint16_t accent = screens::palette::accent(tft);
+    const uint16_t white = screens::palette::text(tft);
     tft.setTextColor(white);
     if (fullRedraw) {
         tft.fillScreen(background);
@@ -107,26 +103,20 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
                        showResults ? "Results" : status);
     }
     if (fullRedraw || running != previousRunning) {
-        tft.rectFill(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, tile);
-        tft.textCenter(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT,
-                       running ? "Cancel game" : "Home");
+        headerButton::draw(tft, tile, running ? "Cancel game" : "Home");
     }
 
-    const unsigned nextTarget = running && gameDisplay.mode == services::gameplay::Mode::Ordered &&
-        gameDisplay.count < COUNT_TARGET ? 1U << gameDisplay.count : 0U;
-    const unsigned previousNextTarget = previousRunning && previousState.mode == services::gameplay::Mode::Ordered &&
-        previousState.count < COUNT_TARGET ? 1U << previousState.count : 0U;
+    const unsigned nextTarget = utilities::targetMask::bitForTarget(gameDisplay.nextTarget);
+    const unsigned previousNextTarget = utilities::targetMask::bitForTarget(previousState.nextTarget);
     const unsigned changedTargets =
         (gameDisplay.touchedMask ^ previousState.touchedMask) | (nextTarget ^ previousNextTarget);
     for (int target = 0; target < COUNT_TARGET; ++target) {
-        const unsigned bit = 1U << target;
+        const unsigned bit = utilities::targetMask::bitForTarget(target + 1);
         if (!fullRedraw && (changedTargets & bit) == 0) { continue; }
-        const int x = 24 + target * 110;
         const bool touched = (gameDisplay.touchedMask & bit) != 0;
         const char label[] = {static_cast<char>('1' + target), '\0'};
         const uint16_t color = touched ? accent : (nextTarget & bit) ? tft.rgb(42, 84, 150) : tile;
-        tft.rectFill(x, 62, 102, 62, color);
-        tft.textCenter(x, 62, 102, 62, label);
+        menuGrid::drawButton(tft, menuGrid::targetCell(target, 62), color, label);
     }
 
     if (fullRedraw || gameDisplay.hasInterval != previousState.hasInterval ||
@@ -150,13 +140,12 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     else if (running)              { button = "Game in progress"; }
     else if (!connected)           { button = reconnectStatus ? reconnectStatus : "Scan for Bluetooth"; }
     else if (gameDisplay.complete) {
-        if (gameDisplay.player < gameDisplay.playerCount) { button = "Next player"; }
-        else { button = gameDisplay.round < gameDisplay.roundCount ? "Next round" : "Play again"; }
+        if (gameDisplay.canAdvancePlayer()) { button = "Next player"; }
+        else { button = gameDisplay.canAdvanceRound() ? "Next round" : "Play again"; }
     }
     const bool actionEnabled = touchReady && (!running || !connected);
     if (fullRedraw || actionEnabled != previousActionEnabled || std::strcmp(button, previousAction) != 0) {
-        tft.rectFill(BUTTON_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, actionEnabled ? accent : tile);
-        tft.textCenter(BUTTON_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, button);
+        menuGrid::drawButton(tft, menuGrid::BOTTOM_ACTION, actionEnabled ? accent : tile, button);
     }
     if (fullRedraw || gameDisplay.playerName != previousState.playerName ||
         gameDisplay.weaponName != previousState.weaponName ||
@@ -200,6 +189,5 @@ bool screens::Main::handleResultsTouch(int x, int y) const {
 }
 
 bool screens::Main::handleTouch(int x, int y) const {
-    return x >= BUTTON_X && x < BUTTON_X + BUTTON_WIDTH &&
-           y >= BUTTON_Y && y < BUTTON_Y + BUTTON_HEIGHT;
+    return menuGrid::BOTTOM_ACTION.contains(x, y);
 }

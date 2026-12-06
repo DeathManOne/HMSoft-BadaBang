@@ -73,4 +73,6 @@ class game {
          * @param number One-based configured target number.
          */
         virtual void targetTouched(int playerPosition, int number);
+        /** @return The required target number, or zero when no single target is required. */
+        virtual int nextTarget(int) const { return 0; }
 };

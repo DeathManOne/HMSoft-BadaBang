@@ -25,34 +25,39 @@
 
 namespace version = utilities::version;
 
+namespace {
+    constexpr uint8_t COMPONENT_COUNT = 3;
+    constexpr uint8_t COMPONENT_DIGITS = 3;
+    constexpr uint32_t COMPONENT_BASE = 1000;
+}
+
 bool version::toBuild(const char* const value, uint32_t& build) {
     build = 0;
     if (value == nullptr || value[0] == '\0') { return false; }
 
-    uint16_t parts[3] {0, 0, 0};
+    uint16_t parts[COMPONENT_COUNT] {};
     uint8_t partIndex = 0;
     uint8_t digits    = 0;
 
     for (size_t index = 0; value[index] != '\0'; ++index) {
         const char character = value[index];
         if (character == '.') {
-            if (digits == 0 || partIndex >= 2)
+            if (digits == 0 || partIndex + 1 >= COMPONENT_COUNT)
                 { return false; }
             ++partIndex;
             digits = 0;
             continue;
         }
-        if (character < '0' || character > '9' || digits >= 3)
+        if (character < '0' || character > '9' || digits >= COMPONENT_DIGITS)
             { return false; }
         parts[partIndex] = static_cast<uint16_t>(parts[partIndex] * 10U + static_cast<uint16_t>(character - '0'));
         ++digits;
     }
 
-    if (partIndex != 2 || digits == 0) { return false; }
-    build =
-        static_cast<uint32_t>(parts[0]) * 1000000UL +
-        static_cast<uint32_t>(parts[1]) * 1000UL    +
-        static_cast<uint32_t>(parts[2]);
+    if (partIndex + 1 != COMPONENT_COUNT || digits == 0) { return false; }
+    for (const auto part : parts) {
+        build = build * COMPONENT_BASE + part;
+    }
     return true;
 }
 

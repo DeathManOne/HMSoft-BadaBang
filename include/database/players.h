@@ -28,6 +28,7 @@
 #include <vector>
 
 namespace database::players {
+    constexpr char ROSTER_KEY[] = "players";
     /** @brief Player names from the editor. At least one of firstname and lastname must be present. */
     struct Draft {
         std::string firstname;

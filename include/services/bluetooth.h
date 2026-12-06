@@ -35,7 +35,7 @@ namespace services::bluetooth {
         /** @brief Received signal strength in dBm. */
         int rssi;
     };
-    /** @brief Handles a target number (1 to 4) and its BLE reception timestamp from millis(). */
+    /** @brief Handles a one-based target number and its BLE reception timestamp from millis(). */
     using HitHandler = void (*)(int target, unsigned long timeMs);
 
     /**

@@ -44,6 +44,33 @@ namespace screens::catalogLayout {
     constexpr int ROW_Y = 84;
     constexpr int ROW_H = 34;
 
+    constexpr int RESULT_ROW_Y = 110;
+    constexpr int RESULT_ROW_HEIGHT = 28;
+
+    constexpr int rowY(std::size_t row, int firstRowY = ROW_Y, int rowHeight = ROW_H) {
+        return firstRowY + static_cast<int>(row) * rowHeight;
+    }
+
+    std::size_t rowAt(int x, int y, int firstRowY = ROW_Y, int rowHeight = ROW_H);
+
+    constexpr bool hasPreviousPage(std::size_t page) {
+        return page > 0;
+    }
+
+    constexpr bool hasNextPage(std::size_t page, std::size_t count) {
+        return (page + 1) * ROWS < count;
+    }
+
+    bool changePageAt(int x, std::size_t& page, std::size_t count);
+
+    constexpr bool isBottomButtonRow(int y) {
+        return y >= BUTTON_Y && y < BUTTON_Y + BUTTON_H;
+    }
+
+    void drawBottomButton(ST7796S::MSP4021& tft, int x, int width, const char* text);
+
+    void fitText(ST7796S::MSP4021& tft, std::string& text, int width);
+
     /**
      * @brief Draws the screen background, header and empty list area.
      * @param tft Display used to render the screen.

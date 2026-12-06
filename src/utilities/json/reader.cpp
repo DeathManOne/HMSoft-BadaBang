@@ -24,12 +24,21 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include "utilities/json/reader.h"
 
 using utilities::json::Reader;
 
+std::size_t utilities::json::utf8BomSize(const char* content) {
+    return content && std::strncmp(content, "\xEF\xBB\xBF", 3) == 0 ? 3U : 0U;
+}
+
 namespace {
+    bool isJsonSpace(char value) {
+        return value == ' ' || value == '\t' || value == '\r' || value == '\n';
+    }
+
     bool parseUnsigned(const char* begin, const char* end, uint64_t& value) {
         if (begin == end) { return false; }
         uint64_t parsed = 0;
@@ -42,6 +51,43 @@ namespace {
         value = parsed;
         return true;
     }
+}
+
+bool utilities::json::isBlank(const std::string& content, std::size_t offset) {
+    for (; offset < content.size(); ++offset) {
+        if (!isJsonSpace(content[offset])) { return false; }
+    }
+    return true;
+}
+
+bool utilities::json::setEncodedField(std::string& object, const char* key, const std::string& value,
+                                      bool insertIfMissing) {
+    const Reader destination(object.c_str());
+    if (!destination.valid()) { return false; }
+
+    const char* begin = nullptr;
+    const char* end = nullptr;
+    bool duplicate = false;
+    if (destination.valueRange(key, begin, end, &duplicate)) {
+        object.replace(begin - object.c_str(), end - begin, value);
+    } else {
+        if (duplicate) { return false; }
+        if (insertIfMissing) {
+            end = destination.closingBrace();
+            begin = destination.openingBrace() + 1;
+            while (begin < end && isJsonSpace(*begin)) { ++begin; }
+            const char* separator = begin == end ? "" : ",";
+            object.insert(end - object.c_str(), std::string(separator) + "\"" + key + "\":" + value);
+        }
+    }
+    return true;
+}
+
+bool utilities::json::copyEncodedField(std::string& object, const Reader& source, const char* key) {
+    const char* begin = nullptr;
+    const char* end = nullptr;
+    if (!source.valueRange(key, begin, end)) { return false; }
+    return setEncodedField(object, key, std::string(begin, end), true);
 }
 
 Reader::Reader(const char* const begin, const char* const end) : _begin(begin), _end(end), _valid(false) {
@@ -113,8 +159,7 @@ bool Reader::_findValue(const char* const key, const char*& begin, const char*& 
 }
 
 void Reader::_skipSpaces(const char*& cursor, const char* const end) {
-    while (cursor < end && (*cursor == ' '  || *cursor == '\t' || *cursor == '\r' || *cursor == '\n'))
-        { ++cursor; }
+    while (cursor < end && isJsonSpace(*cursor)) { ++cursor; }
 }
 
 bool Reader::_skipString(const char*& cursor, const char* const end) {

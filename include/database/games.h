@@ -26,6 +26,9 @@
 #include "services/gameplay.h"
 
 namespace database::games {
+    constexpr char ARCHIVE_KEY[] = "games";
+    constexpr char EMPTY_ARCHIVE[] = "{\"games\":[]}";
+
     /** @brief Aggregate timings for a registered player's archived passages. */
     struct PlayerStats {
         unsigned passages = 0;

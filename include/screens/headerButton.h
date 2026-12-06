@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include "screens/menuGrid.h"
+
 /** @brief Shared bounds of the top-right button on TFT screens. */
 namespace screens::headerButton {
     /** @brief Left edge in pixels. */
@@ -33,6 +35,11 @@ namespace screens::headerButton {
     constexpr int WIDTH = 160;
     /** @brief Button height in pixels. */
     constexpr int HEIGHT = 40;
+    constexpr menuGrid::Cell BOUNDS{X, Y, WIDTH, HEIGHT};
+
+    inline void draw(ST7796S::MSP4021& tft, uint16_t color, const char* text) {
+        menuGrid::drawButton(tft, BOUNDS, color, text);
+    }
 
     /**
      * @brief Tests whether a touch falls within the button bounds.
@@ -42,6 +49,6 @@ namespace screens::headerButton {
      *         and excluding the right and bottom edges.
      */
     inline bool contains(int x, int y) {
-        return x >= X && x < X + WIDTH && y >= Y && y < Y + HEIGHT;
+        return BOUNDS.contains(x, y);
     }
 }

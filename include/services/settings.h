@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include "database/nvs.h"
+
 namespace services::settings {
     /** @brief Touch orientation and affine coefficients for the normal display orientation. */
     struct Calibration {
@@ -42,7 +44,7 @@ namespace services::settings {
         /** @brief Whether automatic connection is enabled. */
         bool autoConnect = false;
         /** @brief Null-terminated peer address, or an empty string when unavailable. */
-        char peer[18] = {};
+        char peer[database::nvs::BLUETOOTH_ADDRESS_TEXT_SIZE] = {};
     };
 
     /**

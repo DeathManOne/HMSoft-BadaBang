@@ -22,7 +22,10 @@
  */
 
 #include "screens/gameSelection.h"
+#include "screens/palette.h"
+#include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
@@ -30,43 +33,24 @@
 #include <cstdio>
 
 namespace {
-    struct Button {
-        int x;
-        int y;
-        int width;
-        int height;
+    using screens::menuGrid::Cell;
+    using screens::menuGrid::drawButton;
 
-        bool contains(int px, int py) const {
-            return px >= x && px < x + width && py >= y && py < y + height;
-        }
-
-        void draw(ST7796S::MSP4021& tft, uint16_t color, const char* label) const {
-            tft.rectFill(x, y, width, height, color);
-            tft.textCenter(x, y, width, height, label);
-        }
-    };
-
-    constexpr Button FEWER{250, 146, 50, 42};
-    constexpr Button MORE{406, 146, 50, 42};
-    constexpr Button FEWER_PLAYERS{250, 96, 50, 42};
-    constexpr Button MORE_PLAYERS{406, 96, 50, 42};
-    constexpr Button PREVIOUS_PLAYER{24, 198, 50, 38};
-    constexpr Button NEXT_PLAYER{406, 198, 50, 38};
+    constexpr Cell FEWER{250, 146, 50, 42};
+    constexpr Cell MORE{406, 146, 50, 42};
+    constexpr Cell FEWER_PLAYERS{250, 96, 50, 42};
+    constexpr Cell MORE_PLAYERS{406, 96, 50, 42};
+    constexpr Cell PREVIOUS_PLAYER{24, 198, 50, 38};
+    constexpr Cell NEXT_PLAYER{406, 198, 50, 38};
     constexpr int WEAPON_Y = 64;
     constexpr int WEAPON_HEIGHT = 28;
-    constexpr Button PREVIOUS_WEAPON{24, WEAPON_Y, 50, WEAPON_HEIGHT};
-    constexpr Button NEXT_WEAPON{406, WEAPON_Y, 50, WEAPON_HEIGHT};
-    constexpr Button BACK{screens::headerButton::X, screens::headerButton::Y,
-                          screens::headerButton::WIDTH, screens::headerButton::HEIGHT};
-    constexpr Button CONTINUE{24, 246, 432, 50};
-    constexpr Button MODE{24, 20, 248, 40};
+    constexpr Cell PREVIOUS_WEAPON{24, WEAPON_Y, 50, WEAPON_HEIGHT};
+    constexpr Cell NEXT_WEAPON{406, WEAPON_Y, 50, WEAPON_HEIGHT};
+    using screens::menuGrid::BOTTOM_ACTION;
+    constexpr Cell MODE{24, 20, 248, 40};
 
     void drawSelection(ST7796S::MSP4021& tft, uint16_t background, int y, int height, std::string label) {
-        while (!label.empty() && tft.textWidth(label.c_str()) > 315) {
-            size_t end = label.size() - 1;
-            while (end > 0 && (static_cast<unsigned char>(label[end]) & 0xC0U) == 0x80U) { --end; }
-            label.resize(end);
-        }
+        screens::catalogLayout::fitText(tft, label, 315);
         tft.rectFill(80, y, 320, height, background);
         tft.textCenter(80, y, 320, height, label.c_str());
     }
@@ -77,10 +61,10 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
                                    bool canSelectPlayer, bool canChangeCount, bool canAddPlayer, bool canAddRound,
                                    const std::string& weapon, bool canSelectWeapon, bool fullRedraw,
                                    services::gameplay::Mode mode) {
-    const uint16_t background = tft.rgb(17, 26, 38);
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    const uint16_t accent = tft.rgb(0, 112, 99);
-    tft.setTextColor(tft.rgb(245, 248, 252));
+    const uint16_t background = screens::palette::background(tft);
+    const uint16_t tile = screens::palette::tile(tft);
+    const uint16_t accent = screens::palette::accent(tft);
+    tft.setTextColor(screens::palette::text(tft));
     if (fullRedraw) {
         tft.fillScreen(background);
     }
@@ -88,37 +72,42 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
         char label[24];
         std::snprintf(label, sizeof(label), "Mode %s  >", services::gameplay::modeCode(mode));
         tft.setFont(ST7796S::DejaVuSans_Bold_24);
-        MODE.draw(tft, tile, label);
+        drawButton(tft, MODE, tile, label);
         tft.setFont(ST7796S::DejaVuSans_16);
         tft.rectFill(24, 298, 432, 22, background);
+        static const std::string orderedTargets = [] {
+            std::string order = "Target order: 1";
+            for (int target = 2; target <= COUNT_TARGET; ++target) { order += " > " + std::to_string(target); }
+            return order;
+        }();
         tft.textCenter(24, 298, 432, 22, mode == services::gameplay::Mode::Ordered
-            ? "Target order: 1 > 2 > 3 > 4" : "Hit targets in any order");
+            ? orderedTargets.c_str() : "Hit targets in any order");
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
         tft.textCenterLeft(24, 96, 220, 42, "Number of players");
         tft.textCenterLeft(24, 146, 220, 42, "Number of rounds");
-        FEWER.draw(tft, tile, "-");
+        drawButton(tft, FEWER, tile, "-");
     }
     if (fullRedraw || canAddRound != previousCanAddRound) {
-        MORE.draw(tft, canAddRound ? tile : background, canAddRound ? "+" : "");
+        drawButton(tft, MORE, canAddRound ? tile : background, canAddRound ? "+" : "");
     }
     if (fullRedraw || canSelectWeapon != previousCanSelectWeapon) {
-        PREVIOUS_WEAPON.draw(tft, canSelectWeapon ? tile : background, canSelectWeapon ? "<" : "");
-        NEXT_WEAPON.draw(tft, canSelectWeapon ? tile : background, canSelectWeapon ? ">" : "");
+        drawButton(tft, PREVIOUS_WEAPON, canSelectWeapon ? tile : background, canSelectWeapon ? "<" : "");
+        drawButton(tft, NEXT_WEAPON, canSelectWeapon ? tile : background, canSelectWeapon ? ">" : "");
     }
     if (fullRedraw || weapon != previousWeapon) {
         drawSelection(tft, background, WEAPON_Y, WEAPON_HEIGHT, weapon.empty() ? "No weapon" : "Weapon: " + weapon);
     }
     if (fullRedraw || canChangeCount != previousCanChangeCount) {
         if (canChangeCount) {
-            FEWER_PLAYERS.draw(tft, tile, "-");
+            drawButton(tft, FEWER_PLAYERS, tile, "-");
         } else {
-            tft.rectFill(250, 96, 50, 42, background);
+            tft.rectFill(FEWER_PLAYERS.x, FEWER_PLAYERS.y, FEWER_PLAYERS.width, FEWER_PLAYERS.height, background);
         }
     }
     if (fullRedraw || canAddPlayer != previousCanAddPlayer) {
-        MORE_PLAYERS.draw(tft, canAddPlayer ? tile : background, canAddPlayer ? "+" : "");
+        drawButton(tft, MORE_PLAYERS, canAddPlayer ? tile : background, canAddPlayer ? "+" : "");
     }
     if (fullRedraw || playerCount != previousPlayerCount) {
         char number[12];
@@ -127,13 +116,13 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
         tft.textCenter(300, 96, 106, 42, number);
     }
     if (fullRedraw || playerSlot != previousPlayerSlot || playerCount != previousPlayerCount) {
-        BACK.draw(tft, tile, playerSlot > 1 ? "Previous" : "Home");
-        CONTINUE.draw(tft, accent, playerSlot < playerCount ? "Confirm player" : "Continue");
+        headerButton::draw(tft, tile, playerSlot > 1 ? "Previous" : "Home");
+        drawButton(tft, BOTTOM_ACTION, accent, playerSlot < playerCount ? "Confirm player" : "Continue");
     }
     if (fullRedraw || canSelectPlayer != previousCanSelectPlayer) {
         if (canSelectPlayer) {
-            PREVIOUS_PLAYER.draw(tft, tile, "<");
-            NEXT_PLAYER.draw(tft, tile, ">");
+            drawButton(tft, PREVIOUS_PLAYER, tile, "<");
+            drawButton(tft, NEXT_PLAYER, tile, ">");
         } else {
             tft.rectFill(24, 198, 432, 38, background);
         }
@@ -161,7 +150,7 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
 }
 
 screens::GameSelection::Action screens::GameSelection::handleTouch(int x, int y) const {
-    if (BACK.contains(x, y)) { return Action::Back; }
+    if (headerButton::contains(x, y)) { return Action::Back; }
     if (MODE.contains(x, y)) { return Action::ChangeMode; }
     if (PREVIOUS_WEAPON.contains(x, y)) { return Action::PreviousWeapon; }
     if (NEXT_WEAPON.contains(x, y)) { return Action::NextWeapon; }
@@ -171,6 +160,6 @@ screens::GameSelection::Action screens::GameSelection::handleTouch(int x, int y)
     if (MORE_PLAYERS.contains(x, y)) { return Action::MorePlayers; }
     if (PREVIOUS_PLAYER.contains(x, y)) { return Action::PreviousPlayer; }
     if (NEXT_PLAYER.contains(x, y)) { return Action::NextPlayer; }
-    if (CONTINUE.contains(x, y)) { return Action::Continue; }
+    if (BOTTOM_ACTION.contains(x, y)) { return Action::Continue; }
     return Action::None;
 }

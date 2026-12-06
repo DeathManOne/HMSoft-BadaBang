@@ -73,6 +73,12 @@ namespace {
     constexpr const char* KEY_WIFI_SSID         = "wifi_ssid";
     constexpr const char* KEY_WIFI_PASSWORD     = "wifi_pass";
     constexpr const char* KEY_WIFI_CREDENTIALS  = "wifi_creds";
+
+    bool validWifiCredentials(const nvs::WifiCredentials& credentials) {
+        return credentials.ssid[0] != '\0' &&
+               text::isTerminated(credentials.ssid, sizeof(credentials.ssid)) &&
+               text::isTerminated(credentials.password, sizeof(credentials.password));
+    }
     constexpr const char* KEY_WIFI_BOOT_MODE    = "wifi_boot";
 
     constexpr const char* DEFAULT_WIFI_SSID     = "";
@@ -139,7 +145,7 @@ bool nvs::getBluetoothPeer(char* address, size_t size) {
     if (!begin())
         { return false; }
     const String stored = _prefs.getString(KEY_BT_PEER, "");
-    return stored.length() == 17 && text::copy(address, size, stored.c_str());
+    return stored.length() == BLUETOOTH_ADDRESS_TEXT_SIZE - 1 && text::copy(address, size, stored.c_str());
 }
 
 bool nvs::setBluetoothPeer(const char* address) {
@@ -199,22 +205,18 @@ bool nvs::getWifiCredentials(WifiCredentials& credentials) {
 
     WifiCredentials stored;
     if (_prefs.isKey(KEY_WIFI_CREDENTIALS)) {
-        if (_prefs.getBytes(KEY_WIFI_CREDENTIALS, &stored, sizeof(stored)) != sizeof(stored) ||
-            !text::isTerminated(stored.ssid, sizeof(stored.ssid)) ||
-            !text::isTerminated(stored.password, sizeof(stored.password))) { return false; }
+        if (_prefs.getBytes(KEY_WIFI_CREDENTIALS, &stored, sizeof(stored)) != sizeof(stored)) { return false; }
     } else if (!getWifiSSID(stored.ssid, sizeof(stored.ssid)) ||
                !getWifiPassword(stored.password, sizeof(stored.password))) { return false; }
 
-    if (stored.ssid[0] == '\0') { return false; }
+    if (!validWifiCredentials(stored)) { return false; }
     credentials = stored;
     return true;
 }
 
 bool nvs::setWifiCredentials(const WifiCredentials& credentials) {
     if (!_ready && !begin()) { return false; }
-    if (credentials.ssid[0] == '\0' ||
-        !text::isTerminated(credentials.ssid, sizeof(credentials.ssid)) ||
-        !text::isTerminated(credentials.password, sizeof(credentials.password))) { return false; }
+    if (!validWifiCredentials(credentials)) { return false; }
     return _prefs.putBytes(KEY_WIFI_CREDENTIALS, &credentials, sizeof(credentials)) == sizeof(credentials);
 }
 

@@ -25,8 +25,17 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace utilities::json {
+    class Reader;
+
+    std::size_t utf8BomSize(const char* content);
+    bool isBlank(const std::string& content, std::size_t offset);
+    bool setEncodedField(std::string& object, const char* key, const std::string& value,
+                         bool insertIfMissing);
+    bool copyEncodedField(std::string& object, const Reader& source, const char* key);
+
     /** @brief Allocation-free reader for validated JSON objects. */
     class Reader {
         private:

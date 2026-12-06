@@ -22,27 +22,24 @@
  */
 
 #include "screens/playerEditor.h"
+#include "screens/palette.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 #include "database/weapons.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 #include <limits>
 
 namespace {
-    constexpr int ROW_X = 24;
-    constexpr int ROW_WIDTH = 432;
+    using screens::menuGrid::BOTTOM_ACTION;
+    using screens::menuGrid::Cell;
+    constexpr int ROW_X = BOTTOM_ACTION.x;
+    constexpr int ROW_WIDTH = BOTTOM_ACTION.width;
     constexpr int ROW_HEIGHT = 42;
-    constexpr int FIRST_Y = 64;
-    constexpr int LAST_Y = 109;
-    constexpr int SURNAME_Y = 160;
-    constexpr int ACTION_Y = 246;
-    constexpr int ACTION_HEIGHT = 50;
-
-    bool inside(int x, int y, int left, int top, int width, int height) {
-        return x >= left && x < left + width && y >= top && y < top + height;
-    }
+    constexpr Cell FIRST_FIELD{ROW_X, 64, ROW_WIDTH, ROW_HEIGHT};
+    constexpr Cell SECOND_FIELD{ROW_X, 109, ROW_WIDTH, ROW_HEIGHT};
+    constexpr Cell THIRD_FIELD{ROW_X, 160, ROW_WIDTH, ROW_HEIGHT};
 
     bool parseMaxShots(const std::string& text, uint64_t& result) {
         uint64_t value = 0;
@@ -81,12 +78,13 @@ namespace {
         return true;
     }
 
-    void drawField(ST7796S::MSP4021& tft, int y, uint16_t color, const char* label, const std::string& value) {
-        tft.rectFill(ROW_X, y, ROW_WIDTH, ROW_HEIGHT, color);
-        tft.textCenterLeft(40, y, 108, ROW_HEIGHT, label);
+    void drawField(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* label,
+                   const std::string& value) {
+        tft.rectFill(cell.x, cell.y, cell.width, cell.height, color);
+        tft.textCenterLeft(40, cell.y, 108, cell.height, label);
         std::string preview = value;
         while (!preview.empty() && tft.textWidth(preview.c_str()) > 280) { preview.pop_back(); }
-        tft.textCenterRight(148, y, 292, ROW_HEIGHT, preview.empty() ? "--" : preview.c_str());
+        tft.textCenterRight(148, cell.y, 292, cell.height, preview.empty() ? "--" : preview.c_str());
     }
 }
 
@@ -151,10 +149,10 @@ void screens::PlayerEditor::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (!fullRedraw && !dirty) { return; }
     dirty = false;
 
-    const uint16_t background = tft.rgb(17, 26, 38);
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    const uint16_t accent = tft.rgb(0, 112, 99);
-    const uint16_t white = tft.rgb(245, 248, 252);
+    const uint16_t background = screens::palette::background(tft);
+    const uint16_t tile = screens::palette::tile(tft);
+    const uint16_t accent = screens::palette::accent(tft);
+    const uint16_t white = screens::palette::text(tft);
     if (field != Field::None) {
         tft.KDraw(fieldLabel());
         keyboardWasDrawn = true;
@@ -165,24 +163,21 @@ void screens::PlayerEditor::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (fullRedraw || keyboardWasDrawn) {
         keyboardWasDrawn = false;
         tft.fillScreen(background);
-        tft.setFont(ST7796S::DejaVuSans_Bold_24);
         const char* title = weaponMode
             ? (editing ? "Edit weapon" : "Add weapon")
             : (editing ? "Edit player" : "Add player");
-        tft.textCenterLeft(ROW_X, 20, 260, 40, title);
+        screens::menuGrid::drawTitle(tft, title);
         tft.setFont(ST7796S::DejaVuSans_16);
-        tft.rectFill(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, tile);
-        tft.textCenter(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, "Cancel");
-        drawField(tft, FIRST_Y, tile, weaponMode ? "Name" : "First name", playerDraft.firstname);
+        headerButton::draw(tft, tile, "Cancel");
+        drawField(tft, FIRST_FIELD, tile, weaponMode ? "Name" : "First name", playerDraft.firstname);
         if (weaponMode) {
-            drawField(tft, LAST_Y, tile, "Max shots", shotsText);
-            drawField(tft, SURNAME_Y, tile, "Energy (J)", energyText);
+            drawField(tft, SECOND_FIELD, tile, "Max shots", shotsText);
+            drawField(tft, THIRD_FIELD, tile, "Energy (J)", energyText);
         } else {
-            drawField(tft, LAST_Y, tile, "Last name", playerDraft.lastname);
-            drawField(tft, SURNAME_Y, tile, "Nickname", playerDraft.surname);
+            drawField(tft, SECOND_FIELD, tile, "Last name", playerDraft.lastname);
+            drawField(tft, THIRD_FIELD, tile, "Nickname", playerDraft.surname);
         }
-        tft.rectFill(ROW_X, ACTION_Y, ROW_WIDTH, ACTION_HEIGHT, accent);
-        tft.textCenter(ROW_X, ACTION_Y, ROW_WIDTH, ACTION_HEIGHT, "Save");
+        menuGrid::drawButton(tft, BOTTOM_ACTION, accent, "Save");
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     tft.rectFill(ROW_X, 206, ROW_WIDTH, 32, background);
@@ -217,7 +212,7 @@ screens::PlayerEditor::Action screens::PlayerEditor::handleTouch(ST7796S::MSP402
     }
 
     if (headerButton::contains(x, y)) { return Action::Back; }
-    if (inside(x, y, ROW_X, ACTION_Y, ROW_WIDTH, ACTION_HEIGHT)) {
+    if (BOTTOM_ACTION.contains(x, y)) {
         if (!energyValid) {
             message = "Correct Energy (J) before saving";
             dirty = true;
@@ -229,11 +224,9 @@ screens::PlayerEditor::Action screens::PlayerEditor::handleTouch(ST7796S::MSP402
         return Action::Redraw;
     }
 
-    if (inside(x, y, ROW_X, FIRST_Y, ROW_WIDTH, ROW_HEIGHT)) { field = Field::Firstname; }
-    else if (weaponMode && inside(x, y, ROW_X, LAST_Y, ROW_WIDTH, ROW_HEIGHT)) { field = Field::MaxShots; }
-    else if (weaponMode && inside(x, y, ROW_X, SURNAME_Y, ROW_WIDTH, ROW_HEIGHT)) { field = Field::Energy; }
-    else if (!weaponMode && inside(x, y, ROW_X, LAST_Y, ROW_WIDTH, ROW_HEIGHT)) { field = Field::Lastname; }
-    else if (!weaponMode && inside(x, y, ROW_X, SURNAME_Y, ROW_WIDTH, ROW_HEIGHT)) { field = Field::Surname; }
+    if (FIRST_FIELD.contains(x, y)) { field = Field::Firstname; }
+    else if (SECOND_FIELD.contains(x, y)) { field = weaponMode ? Field::MaxShots : Field::Lastname; }
+    else if (THIRD_FIELD.contains(x, y)) { field = weaponMode ? Field::Energy : Field::Surname; }
     else { return Action::None; }
 
     message = "";

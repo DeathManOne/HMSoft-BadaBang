@@ -29,6 +29,10 @@ namespace services::wifi {
     /** @brief Connection state, including whether new credentials could be saved. */
     enum class Status { Offline, Connecting, Connected, ConnectedSaveFailed, Failed };
 
+    constexpr bool isConnected(Status status) {
+        return status == Status::Connected || status == Status::ConnectedSaveFailed;
+    }
+
     /** @brief Loads the startup setting and attempts to connect to the saved network when enabled. */
     void begin();
     /** @return True when automatic Wi-Fi connection is enabled at startup. */

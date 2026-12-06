@@ -26,6 +26,7 @@
 #include "screens/headerButton.h"
 #include "screens/passageIntervals.h"
 #include "services/storage.h"
+#include "utilities/duration.h"
 
 #include <MSP4021.h>
 #include <cstdio>
@@ -59,11 +60,7 @@ void screens::PlayerHistory::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (fullRedraw) {
         drawFrame(tft, "Player history", nullptr, "Back");
         auto label = name;
-        while (!label.empty() && tft.textWidth(label.c_str()) > 432) {
-            auto end = label.size() - 1;
-            while (end > 0 && (static_cast<unsigned char>(label[end]) & 0xC0U) == 0x80U) { --end; }
-            label.resize(end);
-        }
+        screens::catalogLayout::fitText(tft, label, 432);
         drawPrompt(tft, label.c_str());
     } else {
         clearList(tft);
@@ -79,9 +76,7 @@ void screens::PlayerHistory::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
         std::snprintf(passage, sizeof(passage), "Game %u | Round %llu", entry.gameNumber,
                       static_cast<unsigned long long>(entry.round));
         char time[40];
-        std::snprintf(time, sizeof(time), "%llu . %03llu sec",
-                      static_cast<unsigned long long>(entry.totalMs / 1000),
-                      static_cast<unsigned long long>(entry.totalMs % 1000));
+        utilities::duration::format(time, sizeof(time), entry.totalMs);
         drawRow(tft, row, passage, time);
     }
     drawNavigation(tft, page, entries.size());
@@ -94,9 +89,9 @@ screens::PlayerHistory::Action screens::PlayerHistory::handleTouch(int x, int y)
         intervals = {};
         return Action::ViewChanged;
     }
-    if (!showingPassage && x >= 24 && x < 456 && y >= ROW_Y &&
-        y < ROW_Y + static_cast<int>(ROWS) * ROW_H) {
-        const auto index = page * ROWS + (y - ROW_Y) / ROW_H;
+    const auto row = rowAt(x, y);
+    if (!showingPassage && row < ROWS) {
+        const auto index = page * ROWS + row;
         if (index >= entries.size()) { return Action::None; }
         selectedPassage = index;
         showingPassage = true;
@@ -104,18 +99,12 @@ screens::PlayerHistory::Action screens::PlayerHistory::handleTouch(int x, int y)
         passageAvailable = services::storage::passageDetails(playerId, entries[index], intervals);
         return Action::ViewChanged;
     }
-    if (y < BUTTON_Y || y >= BUTTON_Y + BUTTON_H) { return Action::None; }
+    if (!isBottomButtonRow(y)) { return Action::None; }
     auto& currentPage = showingPassage ? intervalPage : page;
     const auto count = showingPassage
         ? passageIntervals::count(passageAvailable ? &intervals : nullptr)
         : entries.size();
-    if (x >= PREVIOUS_X && x < PREVIOUS_X + NAV_W && currentPage > 0) {
-        --currentPage;
-        pageDirty = true;
-        return Action::PageChanged;
-    }
-    if (x >= NEXT_X && x < NEXT_X + NAV_W && (currentPage + 1) * ROWS < count) {
-        ++currentPage;
+    if (changePageAt(x, currentPage, count)) {
         pageDirty = true;
         return Action::PageChanged;
     }

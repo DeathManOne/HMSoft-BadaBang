@@ -52,7 +52,8 @@ void screens::Weapons::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     }
     if (fullRedraw || listChanged) { drawEntries(tft); }
     if (fullRedraw || listChanged || modeChanged) {
-        drawButtons(tft, available, !entries.empty(), deleting, page > 0, (page + 1) * ROWS < entries.size());
+        drawButtons(tft, available, !entries.empty(), deleting,
+                    hasPreviousPage(page), hasNextPage(page, entries.size()));
     }
     previousPage = page;
     previousDeleting = deleting;
@@ -87,26 +88,22 @@ void screens::Weapons::drawEntries(ST7796S::MSP4021& tft) const {
 
 screens::Weapons::Action screens::Weapons::handleTouch(int x, int y) {
     if (headerButton::contains(x, y)) { return Action::Home; }
-    if (x >= 24 && x < 456 && y >= ROW_Y && y < ROW_Y + static_cast<int>(ROWS) * ROW_H) {
-        selection = page * ROWS + (y - ROW_Y) / ROW_H;
+    const auto row = rowAt(x, y);
+    if (row < ROWS) {
+        selection = page * ROWS + row;
         if (selection < entries.size()) {
             if (!deleting) { return Action::Edit; }
             deleting = false;
             return Action::Remove;
         }
     }
-    if (y < BUTTON_Y || y >= BUTTON_Y + BUTTON_H) { return Action::None; }
+    if (!isBottomButtonRow(y)) { return Action::None; }
     if (x >= ADD_X && x < ADD_X + ADD_W && available) { return Action::Add; }
     if (x >= REMOVE_X && x < REMOVE_X + REMOVE_W && !entries.empty()) {
         deleting = !deleting;
         return Action::PageChanged;
     }
-    if (x >= PREVIOUS_X && x < PREVIOUS_X + NAV_W && page > 0) {
-        --page;
-        return Action::PageChanged;
-    }
-    if (x >= NEXT_X && x < NEXT_X + NAV_W && (page + 1) * ROWS < entries.size()) {
-        ++page;
+    if (changePageAt(x, page, entries.size())) {
         return Action::PageChanged;
     }
     return Action::None;

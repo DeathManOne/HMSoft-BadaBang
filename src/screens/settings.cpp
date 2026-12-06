@@ -22,12 +22,12 @@
  */
 
 #include "screens/settings.h"
+#include "screens/palette.h"
 #include "screens/headerButton.h"
 #include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 
 namespace {
     using namespace screens::menuGrid;
@@ -35,10 +35,6 @@ namespace {
     constexpr Cell PREVIOUS{TOP_LEFT.x, 272, TOP_LEFT.width, 36};
     constexpr Cell NEXT{TOP_RIGHT.x, 272, TOP_RIGHT.width, 36};
 
-    void drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text) {
-        tft.rectFill(cell.x, cell.y, cell.width, cell.height, color);
-        tft.textCenter(cell.x, cell.y, cell.width, cell.height, text);
-    }
 }
 
 void screens::Settings::setCalibrationStatus(const char* label) {
@@ -53,18 +49,17 @@ void screens::Settings::setSdStatus(const char* label) {
 
 void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveFailed, bool sdMounted,
                              bool autoWifi, bool fullRedraw) {
-    const uint16_t background = tft.rgb(17, 26, 38);
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    const uint16_t accent = tft.rgb(0, 112, 99);
-    const uint16_t text = tft.rgb(245, 248, 252);
+    const uint16_t background = screens::palette::background(tft);
+    const uint16_t tile = screens::palette::tile(tft);
+    const uint16_t accent = screens::palette::accent(tft);
+    const uint16_t text = screens::palette::text(tft);
     const bool pageChanged = fullRedraw || page != previousPage;
     const bool managementPage = page == Page::Data;
     const bool updatesPage = page == Page::Updates;
     tft.setTextColor(text);
     if (fullRedraw) {
         tft.fillScreen(background);
-        tft.setFont(ST7796S::DejaVuSans_Bold_24);
-        tft.textCenterLeft(24, 20, 260, 40, "Settings");
+        screens::menuGrid::drawTitle(tft, "Settings");
     }
 
     tft.setFont(ST7796S::DejaVuSans_16);
@@ -72,8 +67,7 @@ void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveF
 #ifdef PROJECT_VERSION
         tft.textCenterLeft(TOP_LEFT.x, 66, TOP_LEFT.width, 26, "Firmware " PROJECT_VERSION);
 #endif
-        tft.rectFill(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, tile);
-        tft.textCenter(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, "Home");
+        headerButton::draw(tft, tile, "Home");
     }
     if (updatesPage) {
         if (pageChanged) {
@@ -88,7 +82,7 @@ void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveF
         }
     } else if (managementPage) {
         if (pageChanged) {
-            const uint16_t destructive = tft.rgb(143, 57, 48);
+            const uint16_t destructive = screens::palette::destructive(tft);
             drawButton(tft, TOP_LEFT, destructive, "Delete all weapons");
             drawButton(tft, TOP_RIGHT, destructive, "Delete all players");
             drawButton(tft, BOTTOM_LEFT, destructive, "Clear history");

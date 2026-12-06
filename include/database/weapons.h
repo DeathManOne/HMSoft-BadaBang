@@ -28,6 +28,9 @@
 #include <vector>
 
 namespace database::weapons {
+    constexpr char CATALOG_KEY[] = "weapons";
+    constexpr char EMPTY_CATALOG[] = "{\"weapons\":[]}";
+
     /** @brief A weapon catalogue entry loaded from JSON. */
     struct Weapon {
         std::string name;

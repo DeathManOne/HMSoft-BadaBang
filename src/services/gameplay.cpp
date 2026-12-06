@@ -22,6 +22,8 @@
  */
 
 #include "services/gameplay.h"
+#include "utilities/duration.h"
+#include "utilities/targetMask.h"
 #include "services/storage.h"
 #include "games/01.h"
 #include "games/02.h"
@@ -29,6 +31,7 @@
 #include <Arduino.h>
 #include <algorithm>
 #include <memory>
+#include <tuple>
 #include <utility>
 
 namespace gameplay = services::gameplay;
@@ -46,10 +49,21 @@ namespace {
     std::unique_ptr<game> activeGame;
     gameplay::Mode selectedMode = gameplay::Mode::FreeOrder;
     unsigned long gameStartMs = 0;
-    unsigned long previousGameHitMs = 0;
-    unsigned long previousDistinctHitMs = 0;
-    bool hasPreviousGameHit = false;
-    bool hasPreviousDistinctHit = false;
+    struct HitInterval {
+        unsigned long previousMs = 0;
+        bool hasPrevious = false;
+
+        bool record(unsigned long timeMs, unsigned long& intervalMs) {
+            const bool available = hasPrevious;
+            if (available) { intervalMs = timeMs - previousMs; }
+            previousMs = timeMs;
+            hasPrevious = true;
+            return available;
+        }
+    };
+
+    HitInterval hitInterval;
+    HitInterval distinctHitInterval;
     gameplay::Snapshot state;
     unsigned roundCount = 1;
     std::vector<gameplay::Participant> participants;
@@ -58,6 +72,10 @@ namespace {
     std::vector<unsigned long> passageIntervalsMs;
     std::vector<unsigned long> passageDistinctIntervalsMs;
     std::size_t passageIntervalLimit = 0;
+
+    std::size_t effectivePlayerCount(std::size_t registeredPlayers) {
+        return std::max<std::size_t>(1, registeredPlayers);
+    }
 
     void resetSnapshot(unsigned round = 1, unsigned player = 1) {
         const bool continuing = round > 1 || player > 1;
@@ -72,7 +90,7 @@ namespace {
         state.round = round;
         state.roundCount = roundCount;
         state.player = player;
-        state.playerCount = participants.empty() ? 1 : static_cast<unsigned>(participants.size());
+        state.playerCount = static_cast<unsigned>(effectivePlayerCount(participants.size()));
     }
 }
 
@@ -107,25 +125,28 @@ std::vector<gameplay::PlayerResult> gameplay::gameResults() {
     std::vector<PlayerResult> results(state.playerCount);
     for (std::size_t index = 0; index < results.size(); ++index) {
         auto& result = results[index];
-        result.name = participants.empty() ? "Guest" : participants[index].name;
+        result.name = participants.empty() ? GUEST_NAME : participants[index].name;
         result.rounds.reserve(state.roundCount);
         for (std::size_t passage = index; passage < completedPassages.size(); passage += results.size()) {
             const auto time = completedPassages[passage].totalMs;
+            if (!utilities::duration::accumulate(time, result.rounds.empty(), result.totalMs, result.bestMs)) {
+                return {};
+            }
             result.rounds.push_back({time, passage});
-            result.totalMs += time;
-            if (passage == index || time < result.bestMs) { result.bestMs = time; }
         }
     }
-    std::stable_sort(results.begin(), results.end(), [](const PlayerResult& left, const PlayerResult& right) {
-        if (left.totalMs != right.totalMs) { return left.totalMs < right.totalMs; }
-        return left.bestMs < right.bestMs;
+    const auto rankingKey = [](const PlayerResult& result) {
+        return std::tie(result.totalMs, result.bestMs);
+    };
+    std::stable_sort(results.begin(), results.end(), [&rankingKey](const PlayerResult& left, const PlayerResult& right) {
+        return rankingKey(left) < rankingKey(right);
     });
     for (std::size_t index = 0; index < results.size(); ++index) {
         auto& current = results[index];
         current.rank = index + 1;
         if (index > 0) {
             const auto& previous = results[index - 1];
-            if (current.totalMs == previous.totalMs && current.bestMs == previous.bestMs) {
+            if (rankingKey(current) == rankingKey(previous)) {
                 current.rank = previous.rank;
             }
         }
@@ -143,7 +164,7 @@ bool gameplay::canConfigure(unsigned rounds, std::size_t players) {
 
 void gameplay::configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon,
                          Mode mode) {
-    if (activeGame || !canConfigure(rounds, std::max<std::size_t>(1, players.size()))) { return; }
+    if (activeGame || !canConfigure(rounds, effectivePlayerCount(players.size()))) { return; }
     roundCount = rounds;
     participants = players;
     selectedWeapon = weapon;
@@ -155,10 +176,10 @@ void gameplay::configure(unsigned rounds, const std::vector<Participant>& player
 void gameplay::start() {
     unsigned round = 1;
     unsigned player = 1;
-    if (state.complete && state.player < state.playerCount) {
+    if (state.canAdvancePlayer()) {
         round = state.round;
         player = state.player + 1;
-    } else if (state.complete && state.round < state.roundCount) {
+    } else if (state.canAdvanceRound()) {
         round = state.round + 1;
     }
 
@@ -171,11 +192,12 @@ void gameplay::start() {
     passageIntervalLimit = std::min(GAME_INTERVAL_BUDGET / passages, archiveIntervals);
     passageIntervalsMs.clear();
     passageDistinctIntervalsMs.clear();
-    hasPreviousGameHit = false;
-    hasPreviousDistinctHit = false;
+    hitInterval.hasPrevious = false;
+    distinctHitInterval.hasPrevious = false;
     gameStartMs = millis();
     if (selectedMode == Mode::Ordered) { activeGame.reset(new gameMode02(COUNT_TARGET)); }
     else { activeGame.reset(new gameMode01(COUNT_TARGET)); }
+    state.nextTarget = activeGame->nextTarget(activeGame->getCurrentPlayerPosition());
 }
 
 bool gameplay::cancel() {
@@ -193,52 +215,47 @@ bool gameplay::recordBleLoss() {
     state.intervalsTruncated = true;
     state.hasInterval = false;
     state.hasDistinctInterval = false;
-    hasPreviousGameHit = false;
-    hasPreviousDistinctHit = false;
+    hitInterval.hasPrevious = false;
+    distinctHitInterval.hasPrevious = false;
     return displayChanged;
 }
 
 bool gameplay::recordHit(int target, unsigned long timeMs) {
-    if (!activeGame || target < 1 || target > COUNT_TARGET) { return false; }
-    const unsigned long elapsedMs = timeMs - gameStartMs;
-    if (elapsedMs > millis() - gameStartMs) { return false; }
-    if (state.count > 0 && elapsedMs < previousGameHitMs - gameStartMs) { return false; }
+    if (!activeGame || !utilities::targetMask::isValidTarget(target)) { return false; }
+    const unsigned long hitElapsedMs = timeMs - gameStartMs;
+    if (hitElapsedMs > elapsedMs()) { return false; }
+    if (state.count > 0 && hitElapsedMs < hitInterval.previousMs - gameStartMs) { return false; }
 
     const int player = activeGame->getCurrentPlayerPosition();
     const int previousCount = activeGame->countPlayerTargets(player);
-    if (hasPreviousGameHit) {
+    if (hitInterval.record(timeMs, state.intervalMs)) {
         state.hasInterval = true;
-        state.intervalMs = timeMs - previousGameHitMs;
         if (passageIntervalsMs.size() < passageIntervalLimit) {
             passageIntervalsMs.push_back(state.intervalMs);
         } else {
             state.intervalsTruncated = true;
         }
     }
-    previousGameHitMs = timeMs;
-    hasPreviousGameHit = true;
 
     activeGame->targetTouched(player, target);
     const int count = activeGame->countPlayerTargets(player);
     if (count != previousCount) {
-        if (hasPreviousDistinctHit) {
+        if (distinctHitInterval.record(timeMs, state.distinctMs)) {
             state.hasDistinctInterval = true;
-            state.distinctMs = timeMs - previousDistinctHitMs;
             passageDistinctIntervalsMs.push_back(state.distinctMs);
         }
         state.count = count;
-        state.touchedMask |= 1U << (target - 1);
-        previousDistinctHitMs = timeMs;
-        hasPreviousDistinctHit = true;
+        state.nextTarget = activeGame->nextTarget(player);
+        state.touchedMask |= utilities::targetMask::bitForTarget(target);
         if (activeGame->isOver()) {
             state.complete = true;
-            state.totalMs = elapsedMs;
+            state.totalMs = hitElapsedMs;
             const bool guest = participants.empty();
-            const uint64_t playerId = guest ? 0 : participants[state.player - 1].id;
+            const uint64_t playerId = guest ? GUEST_PLAYER_ID : participants[state.player - 1].id;
             completedPassages.push_back({
                 playerId,
                 state.round,
-                elapsedMs,
+                hitElapsedMs,
                 std::move(passageIntervalsMs),
                 std::move(passageDistinctIntervalsMs),
                 guest,

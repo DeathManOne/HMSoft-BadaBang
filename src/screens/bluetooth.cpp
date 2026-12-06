@@ -22,53 +22,38 @@
  */
 
 #include "screens/bluetooth.h"
+#include "screens/palette.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 #include <cstdio>
 
 namespace {
-    struct Button {
-        int x;
-        int y;
-        int width;
-        int height;
+    using screens::menuGrid::Cell;
+    using screens::menuGrid::drawButton;
 
-        bool contains(int px, int py) const {
-            return px >= x && px < x + width && py >= y && py < y + height;
-        }
-
-        void draw(ST7796S::MSP4021& tft, uint16_t color, const char* label) const {
-            tft.rectFill(x, y, width, height, color);
-            tft.textCenter(x, y, width, height, label);
-        }
-    };
-
-    constexpr Button CONNECT{24, 178, 432, 50};
-    constexpr Button BACK{screens::headerButton::X, screens::headerButton::Y,
-                          screens::headerButton::WIDTH, screens::headerButton::HEIGHT};
-    constexpr Button SCAN{24, 246, 208, 50};
-    constexpr Button NEXT{248, 246, 208, 50};
+    constexpr Cell CONNECT{24, 178, 432, 50};
+    constexpr Cell SCAN{24, 246, 208, 50};
+    constexpr Cell NEXT{248, 246, 208, 50};
 }
 
 void screens::Bluetooth::draw(ST7796S::MSP4021& tft,
                               const services::bluetooth::ScanResult* result,
                               size_t selection, size_t count, const char* status, bool fullRedraw) {
-    const uint16_t background = tft.rgb(17, 26, 38);
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    const uint16_t accent = tft.rgb(0, 112, 99);
-    tft.setTextColor(tft.rgb(245, 248, 252));
+    const uint16_t background = screens::palette::background(tft);
+    const uint16_t tile = screens::palette::tile(tft);
+    const uint16_t accent = screens::palette::accent(tft);
+    tft.setTextColor(screens::palette::text(tft));
     if (fullRedraw) {
         tft.fillScreen(background);
-        tft.setFont(ST7796S::DejaVuSans_Bold_24);
-        tft.textCenterLeft(24, 20, 260, 40, "Bluetooth");
+        screens::menuGrid::drawTitle(tft, "Bluetooth");
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
-        BACK.draw(tft, tile, "Back");
-        SCAN.draw(tft, tile, "Scan");
+        headerButton::draw(tft, tile, "Back");
+        drawButton(tft, SCAN, tile, "Scan");
     }
 
     const auto updateText = [&](int y, int height, const char* value, std::string& previous) {
@@ -94,11 +79,11 @@ void screens::Bluetooth::draw(ST7796S::MSP4021& tft,
     updateText(128, 34, details, previousDetails);
 
     if (fullRedraw || canConnect != previousCanConnect) {
-        if (canConnect) { CONNECT.draw(tft, accent, "Connect"); }
+        if (canConnect) { drawButton(tft, CONNECT, accent, "Connect"); }
         else { tft.rectFill(CONNECT.x, CONNECT.y, CONNECT.width, CONNECT.height, background); }
     }
     if (fullRedraw || canNext != previousCanNext) {
-        if (canNext) { NEXT.draw(tft, tile, "Next"); }
+        if (canNext) { drawButton(tft, NEXT, tile, "Next"); }
         else { tft.rectFill(NEXT.x, NEXT.y, NEXT.width, NEXT.height, background); }
     }
     previousCanConnect = canConnect;
@@ -106,7 +91,7 @@ void screens::Bluetooth::draw(ST7796S::MSP4021& tft,
 }
 
 screens::Bluetooth::Action screens::Bluetooth::handleTouch(int x, int y) const {
-    if (BACK.contains(x, y)) { return Action::Back; }
+    if (headerButton::contains(x, y)) { return Action::Back; }
     if (SCAN.contains(x, y)) { return Action::Scan; }
     if (NEXT.contains(x, y)) { return Action::Next; }
     if (CONNECT.contains(x, y)) { return Action::Connect; }

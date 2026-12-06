@@ -23,6 +23,7 @@
 
 #include "services/bluetooth.h"
 #include "services/settings.h"
+#include "utilities/targetMask.h"
 
 #include <Arduino.h>
 #include <BTClient.h>
@@ -51,6 +52,10 @@ namespace {
     bool targetLinkVerified = false;
     unsigned long lastAutoAttempt = 0;
     std::string lastPeer;
+
+    bool canStartReconnect() {
+        return !bluetooth::reconnectPending() && !lastPeer.empty() && !bluetooth::isConnected();
+    }
     std::string reconnectAddress;
     std::atomic<bluetooth::ReconnectStatus> reconnectStatus{bluetooth::ReconnectStatus::Idle};
 
@@ -85,7 +90,7 @@ namespace {
         bool seen;
         unsigned long lastMessageMs;
     };
-    TargetState targets[4]{};
+    TargetState targets[COUNT_TARGET]{};
 
     bool isTargetArmed(const TargetState& target, unsigned long timeMs) {
         return !target.seen || timeMs - target.lastMessageMs >= TARGET_REARM_MS;
@@ -93,7 +98,8 @@ namespace {
 
     void handleTargetFrame(unsigned long timeMs) {
         const char id = targetFrame[TARGET_ID_OFFSET];
-        if (targetFrameLength != TARGET_FRAME_LENGTH || id < '1' || id > '4' ||
+        const int number = id - '0';
+        if (targetFrameLength != TARGET_FRAME_LENGTH || !utilities::targetMask::isValidTarget(number) || id > '9' ||
             std::memcmp(targetFrame, TARGET_PREFIX, TARGET_ID_OFFSET) != 0 ||
             std::memcmp(targetFrame + TARGET_ID_OFFSET + 1, TARGET_SUFFIX,
                         sizeof(TARGET_SUFFIX) - 1) != 0) {
@@ -101,12 +107,12 @@ namespace {
         }
 
         targetSignalReceived = true;
-        TargetState& target = targets[id - '1'];
+        TargetState& target = targets[number - 1];
         const bool armed = isTargetArmed(target, timeMs);
         target.seen = true;
         target.lastMessageMs = timeMs;
         if (armed) {
-            if (onHit != nullptr) { onHit(id - '0', timeMs); }
+            if (onHit != nullptr) { onHit(number, timeMs); }
         }
     }
 
@@ -147,19 +153,22 @@ namespace {
         nextBleSequence.store(event.sequence + 1U, std::memory_order_release);
     }
 
+    void reportReceiveLoss(void (*onLoss)()) {
+        targetFrameLength = 0;
+        if (onLoss) { onLoss(); }
+    }
+
     void drainBleEvents(void (*onLoss)()) {
         if (bleEvents == nullptr) { return; }
 
         BleEvent event;
         while (xQueueReceive(bleEvents, &event, 0) == pdTRUE) {
             const bool gap = hasBleSequence && event.sequence != expectedBleSequence;
+            const bool truncated = event.captured != event.length;
             hasBleSequence = true;
             expectedBleSequence = event.sequence + 1U;
-            if (gap || event.captured != event.length) {
-                targetFrameLength = 0;
-                if (onLoss) { onLoss(); }
-                if (event.captured != event.length) { continue; }
-            }
+            if (gap || truncated) { reportReceiveLoss(onLoss); }
+            if (truncated) { continue; }
             decodeTargetEvent(event);
         }
         // A trailing gap is certain only if the producer advanced and the queue is still empty.
@@ -168,8 +177,7 @@ namespace {
         if (hasBleSequence && missing != 0 && missing <= std::numeric_limits<unsigned>::max() / 2 &&
             uxQueueMessagesWaiting(bleEvents) == 0) {
             expectedBleSequence = published;
-            targetFrameLength = 0;
-            if (onLoss) { onLoss(); }
+            reportReceiveLoss(onLoss);
         }
     }
 
@@ -196,6 +204,12 @@ namespace {
         for (auto& target : targets) {
             target = {};
         }
+    }
+
+    void finishConnectionAttempt(bool connected) {
+        targetLinkVerified = connected;
+        lastAutoAttempt = millis();
+        if (connected) { autoConnectPaused = false; }
     }
 
     void reconnectTask(void*) {
@@ -248,10 +262,10 @@ bool bluetooth::hasTargetSignal() {
 unsigned bluetooth::targetRearmingMask() {
     const unsigned long now = millis();
     unsigned rearming = 0;
-    unsigned bit = 1U;
-    for (const auto& target : targets) {
-        if (!isTargetArmed(target, now)) { rearming |= bit; }
-        bit <<= 1U;
+    for (int target = 1; target <= COUNT_TARGET; ++target) {
+        if (!isTargetArmed(targets[target - 1], now)) {
+            rearming |= utilities::targetMask::bitForTarget(target);
+        }
     }
     return rearming;
 }
@@ -261,8 +275,8 @@ void bluetooth::receive(void (*onLoss)()) {
 }
 
 bool bluetooth::autoReconnectDue() {
-    return !reconnectPending() && autoConnect && !autoConnectPaused && !lastPeer.empty() &&
-           !isConnected() && millis() - lastAutoAttempt >= AUTO_RETRY_MS;
+    return autoConnect && !autoConnectPaused && canStartReconnect() &&
+           millis() - lastAutoAttempt >= AUTO_RETRY_MS;
 }
 
 void bluetooth::scan() {
@@ -280,10 +294,8 @@ bool bluetooth::connectScanned(unsigned long selection) {
     const std::string address = discoveredDevices[selection - 1].address;
     resetReceiveState();
     const bool connected = connectTarget(address);
-    targetLinkVerified = connected;
-    lastAutoAttempt = millis();
+    finishConnectionAttempt(connected);
     if (connected) {
-        autoConnectPaused = false;
         if (address != lastPeer || !lastPeerSaved) {
             lastPeerSaved = settings::setBluetoothPeer(address.c_str());
         }
@@ -293,7 +305,7 @@ bool bluetooth::connectScanned(unsigned long selection) {
 }
 
 bool bluetooth::startReconnect() {
-    if (reconnectPending() || lastPeer.empty() || isConnected()) { return false; }
+    if (!canStartReconnect()) { return false; }
     resetReceiveState();
     reconnectAddress = lastPeer;
     reconnectStatus.store(ReconnectStatus::Connecting, std::memory_order_release);
@@ -312,12 +324,9 @@ bool bluetooth::reconnectPending() {
 bluetooth::ReconnectStatus bluetooth::pollReconnect() {
     const auto result = reconnectStatus.load(std::memory_order_acquire);
     if (result == ReconnectStatus::Idle || result == ReconnectStatus::Connecting) { return result; }
-    lastAutoAttempt = millis();
-    if (result == ReconnectStatus::Connected) {
-        targetLinkVerified = true;
-        autoConnectPaused = false;
-    }
-    else { resetReceiveState(); }
+    const bool connected = result == ReconnectStatus::Connected;
+    finishConnectionAttempt(connected);
+    if (!connected) { resetReceiveState(); }
     reconnectStatus.store(ReconnectStatus::Idle, std::memory_order_release);
     return result;
 }

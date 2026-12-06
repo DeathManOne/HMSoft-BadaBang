@@ -28,6 +28,9 @@
 #include <vector>
 
 namespace services::gameplay {
+    constexpr uint64_t GUEST_PLAYER_ID = 0;
+    constexpr char GUEST_NAME[] = "Guest";
+
     /** @brief Rules that determine which target hits advance a passage. */
     enum class Mode {
         FreeOrder, ///< Mode 01 accepts the first hit on each target in any order.
@@ -114,6 +117,11 @@ namespace services::gameplay {
     /** @brief Archive write outcome for the completed game. */
     enum class ArchiveStatus { Pending, Saved, CardUnavailable, ReadFailed, InvalidHistory, Full, GameTooLarge, WriteFailed };
 
+    constexpr bool canRetryArchive(ArchiveStatus status) {
+        return status != ArchiveStatus::Pending && status != ArchiveStatus::Saved &&
+               status != ArchiveStatus::GameTooLarge;
+    }
+
     /** @brief Progress and timing values for the current or most recently completed passage. */
     struct Snapshot {
         /** @brief Rules used for the current or most recently completed passage. */
@@ -128,6 +136,8 @@ namespace services::gameplay {
         unsigned touchedMask = 0;
         /** @brief Number of distinct targets hit. */
         int count = 0;
+        /** @brief One-based required target, or zero when there is no next target to highlight. */
+        int nextTarget = 0;
         /** @brief Whether two successive hits have provided an interval since the last BLE loss. */
         bool hasInterval = false;
         /** @brief Most recent interval between successive decoded impacts, in milliseconds. */
@@ -150,8 +160,12 @@ namespace services::gameplay {
         /** @brief Milliseconds from start to completion. Available when complete is true. */
         unsigned long totalMs = 0;
 
+        bool roundComplete() const { return complete && player == playerCount; }
+        bool canAdvancePlayer() const { return complete && player < playerCount; }
+        bool canAdvanceRound() const { return roundComplete() && round < roundCount; }
+
         /** @return True when the last player has finished the last round. */
-        bool gameComplete() const { return complete && player == playerCount && round == roundCount; }
+        bool gameComplete() const { return roundComplete() && round == roundCount; }
     };
 
     /** @return True while a passage is actively being timed. */

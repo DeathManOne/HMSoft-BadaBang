@@ -55,7 +55,7 @@ void screens::Players::draw(ST7796S::MSP4021& tft, services::storage::Status sto
     if (fullRedraw || listChanged || modeChanged) {
         const auto count = services::storage::players().size();
         drawButtons(tft, services::storage::canAddPlayer(), count != 0, deleting,
-                    playersPage > 0, (playersPage + 1) * ROWS < count);
+                    hasPreviousPage(playersPage), hasNextPage(playersPage, count));
     }
     previousPage = playersPage;
     previousDeleting = deleting;
@@ -91,15 +91,16 @@ screens::Players::Action screens::Players::handleTouch(int x, int y) {
         return Action::Home;
     }
     const auto count = services::storage::players().size();
-    if (x >= 24 && x < 456 && y >= ROW_Y && y < ROW_Y + static_cast<int>(ROWS) * ROW_H) {
-        playerIndex = playersPage * ROWS + (y - ROW_Y) / ROW_H;
+    const auto row = rowAt(x, y);
+    if (row < ROWS) {
+        playerIndex = playersPage * ROWS + row;
         if (playerIndex < count) {
             if (!deleting) { return Action::PlayerStats; }
             deleting = false;
             return Action::RemovePlayer;
         }
     }
-    if (y < BUTTON_Y || y >= BUTTON_Y + BUTTON_H) { return Action::None; }
+    if (!isBottomButtonRow(y)) { return Action::None; }
     if (x >= ADD_X && x < ADD_X + ADD_W && services::storage::canAddPlayer()) {
         deleting = false;
         return Action::AddPlayer;
@@ -108,12 +109,7 @@ screens::Players::Action screens::Players::handleTouch(int x, int y) {
         deleting = !deleting;
         return Action::PlayersPageChanged;
     }
-    if (x >= PREVIOUS_X && x < PREVIOUS_X + NAV_W && playersPage > 0) {
-        --playersPage;
-        return Action::PlayersPageChanged;
-    }
-    if (x >= NEXT_X && x < NEXT_X + NAV_W && (playersPage + 1) * ROWS < count) {
-        ++playersPage;
+    if (changePageAt(x, playersPage, count)) {
         return Action::PlayersPageChanged;
     }
     return Action::None;

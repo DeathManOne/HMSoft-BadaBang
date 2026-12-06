@@ -39,6 +39,11 @@ namespace {
     nvs::WifiCredentials pendingCredentials;
     bool saveOnConnect = false;
 
+    void clearPendingCredentials() {
+        pendingCredentials = {};
+        saveOnConnect = false;
+    }
+
     void startConnection(const nvs::WifiCredentials& credentials) {
         WiFi.persistent(false);
         WiFi.mode(WIFI_STA);
@@ -72,8 +77,7 @@ void services::wifi::connect(const char* ssid, const char* password) {
     if (!text::copy(pendingCredentials.ssid, sizeof(pendingCredentials.ssid), ssid) ||
         !pendingCredentials.ssid[0] ||
         !text::copy(pendingCredentials.password, sizeof(pendingCredentials.password), password)) {
-        pendingCredentials = {};
-        saveOnConnect = false;
+        clearPendingCredentials();
         status = Status::Failed;
         return;
     }
@@ -106,16 +110,13 @@ services::wifi::Status services::wifi::poll() {
         if (connection == WL_CONNECTED) {
             status = !saveOnConnect || nvs::setWifiCredentials(pendingCredentials)
                 ? Status::Connected : Status::ConnectedSaveFailed;
-            pendingCredentials = {};
-            saveOnConnect = false;
+            clearPendingCredentials();
         } else if (millis() - startedAt >= CONNECT_TIMEOUT_MS) {
             WiFi.disconnect();
-            pendingCredentials = {};
-            saveOnConnect = false;
+            clearPendingCredentials();
             status = Status::Failed;
         }
-    } else if ((status == Status::Connected || status == Status::ConnectedSaveFailed) &&
-               connection != WL_CONNECTED) {
+    } else if (isConnected(status) && connection != WL_CONNECTED) {
         status = Status::Offline;
     }
     return status;

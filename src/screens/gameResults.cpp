@@ -22,9 +22,12 @@
  */
 
 #include "screens/gameResults.h"
+#include "screens/palette.h"
 #include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
 #include "screens/passageIntervals.h"
+#include "services/storage.h"
+#include "utilities/duration.h"
 
 #include <MSP4021.h>
 #include <cstdio>
@@ -33,49 +36,37 @@ namespace {
     using namespace screens::catalogLayout;
     using services::gameplay::ArchiveStatus;
 
-    constexpr int RESULT_ROW_Y = 110;
-    constexpr int RESULT_ROW_HEIGHT = 28;
     constexpr int RETRY_X = 24;
     constexpr int RETRY_WIDTH = 136;
     constexpr int CLEAR_X = 172;
     constexpr int CLEAR_WIDTH = 136;
 
-    const char* archiveMessage(ArchiveStatus status) {
+    const char* archiveMessage(ArchiveStatus status, char* buffer, std::size_t size) {
         switch (status) {
             case ArchiveStatus::Pending: return "Saving to SD card...";
             case ArchiveStatus::Saved: return "Game saved to SD card";
             case ArchiveStatus::CardUnavailable: return "SD card unavailable";
             case ArchiveStatus::ReadFailed: return "Could not read game history";
             case ArchiveStatus::InvalidHistory: return "Invalid game history JSON";
-            case ArchiveStatus::Full: return "Game history full (64 KiB limit)";
-            case ArchiveStatus::GameTooLarge: return "Game too large (64 KiB limit)";
+            case ArchiveStatus::Full:
+            case ArchiveStatus::GameTooLarge:
+                std::snprintf(buffer, size, "%s (%u KiB limit)",
+                              status == ArchiveStatus::Full ? "Game history full" : "Game too large",
+                              static_cast<unsigned>(services::storage::MAX_GAME_FILE_BYTES / 1024U));
+                return buffer;
             case ArchiveStatus::WriteFailed: return "Could not write to SD card";
         }
         return "SD save failed";
     }
 
-    bool canRetry(ArchiveStatus status) {
-        return status != ArchiveStatus::Pending && status != ArchiveStatus::Saved && status != ArchiveStatus::GameTooLarge;
-    }
-
     void drawTime(ST7796S::MSP4021& tft, int x, int y, uint64_t ms) {
         char text[32];
-        std::snprintf(text, sizeof(text), "%llu . %03llu",
-                      static_cast<unsigned long long>(ms / 1000), static_cast<unsigned long long>(ms % 1000));
+        utilities::duration::format(text, sizeof(text), ms, "", false);
         tft.textCenterRight(x, y, 108, 27, text);
     }
 
-    void drawButton(ST7796S::MSP4021& tft, int x, int width, const char* text) {
-        tft.rectFill(x, BUTTON_Y, width, BUTTON_H, tft.rgb(40, 54, 72));
-        tft.textCenter(x, BUTTON_Y, width, BUTTON_H, text);
-    }
-
     void drawName(ST7796S::MSP4021& tft, int y, int width, std::string name) {
-        while (!name.empty() && tft.textWidth(name.c_str()) > width) {
-            auto end = name.size() - 1;
-            while (end > 0 && (static_cast<unsigned char>(name[end]) & 0xC0U) == 0x80U) { --end; }
-            name.resize(end);
-        }
+        screens::catalogLayout::fitText(tft, name, width);
         if (!name.empty()) { tft.textCenterLeft(40, y, width, 27, name.c_str()); }
     }
 }
@@ -136,7 +127,7 @@ void screens::GameResults::draw(ST7796S::MSP4021& tft, bool fullRedraw, bool arc
     const auto first = page * ROWS;
     for (std::size_t row = 0; row < ROWS && first + row < results.size(); ++row) {
         const auto& result = results[first + row];
-        const int y = RESULT_ROW_Y + static_cast<int>(row) * RESULT_ROW_HEIGHT;
+        const int y = rowY(row, RESULT_ROW_Y, RESULT_ROW_HEIGHT);
         drawName(tft, y, 170, std::to_string(result.rank) + ". " + result.name);
         drawTime(tft, 220, y, result.totalMs);
         drawTime(tft, 332, y, result.bestMs);
@@ -146,12 +137,15 @@ void screens::GameResults::draw(ST7796S::MSP4021& tft, bool fullRedraw, bool arc
 }
 
 void screens::GameResults::drawArchiveStatus(ST7796S::MSP4021& tft) const {
-    const uint16_t background = tft.rgb(17, 26, 38);
+    const uint16_t background = screens::palette::background(tft);
     tft.rectFill(RETRY_X, BUTTON_Y, CLEAR_X + CLEAR_WIDTH - RETRY_X, BUTTON_H, background);
-    if (canRetry(archiveStatus)) { drawButton(tft, RETRY_X, RETRY_WIDTH, "Retry"); }
-    if (archiveStatus == ArchiveStatus::Full) { drawButton(tft, CLEAR_X, CLEAR_WIDTH, "Clear history"); }
+    if (services::gameplay::canRetryArchive(archiveStatus)) {
+        drawBottomButton(tft, RETRY_X, RETRY_WIDTH, "Retry");
+    }
+    if (archiveStatus == ArchiveStatus::Full) { drawBottomButton(tft, CLEAR_X, CLEAR_WIDTH, "Clear history"); }
     tft.rectFill(24, 298, 432, 22, background);
-    tft.textCenterLeft(24, 298, 432, 22, archiveMessage(archiveStatus));
+    char message[48];
+    tft.textCenterLeft(24, 298, 432, 22, archiveMessage(archiveStatus, message, sizeof(message)));
 }
 
 void screens::GameResults::drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw) const {
@@ -161,9 +155,7 @@ void screens::GameResults::drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw
         drawName(tft, 79, 265, result.name);
         tft.textCenterRight(332, 79, 108, 28, "Time (sec)");
         char total[48];
-        std::snprintf(total, sizeof(total), "Total time: %llu . %03llu sec",
-                      static_cast<unsigned long long>(result.totalMs / 1000),
-                      static_cast<unsigned long long>(result.totalMs % 1000));
+        utilities::duration::format(total, sizeof(total), result.totalMs, "Total time: ");
         tft.textCenterLeft(24, 298, 432, 22, total);
     } else {
         clearResultRows(tft);
@@ -172,14 +164,14 @@ void screens::GameResults::drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw
     const auto first = roundPage * ROWS;
     for (std::size_t row = 0; row < ROWS && first + row < result.rounds.size(); ++row) {
         const auto timeMs = result.rounds[first + row].totalMs;
-        const int y = RESULT_ROW_Y + static_cast<int>(row) * RESULT_ROW_HEIGHT;
+        const int y = rowY(row, RESULT_ROW_Y, RESULT_ROW_HEIGHT);
         char label[24];
         std::snprintf(label, sizeof(label), "Round %u", static_cast<unsigned>(first + row + 1));
         tft.textCenterLeft(40, y, 165, 27, label);
         if (timeMs == result.bestMs) {
             tft.setTextColor(tft.rgb(102, 221, 175));
             tft.textCenter(220, y, 108, 27, "Best");
-            tft.setTextColor(tft.rgb(245, 248, 252));
+            tft.setTextColor(screens::palette::text(tft));
         }
         drawTime(tft, 332, y, timeMs);
     }
@@ -204,9 +196,8 @@ screens::GameResults::Action screens::GameResults::handleTouch(int x, int y) {
         view = view == View::Intervals ? View::Rounds : View::Ranking;
         return Action::ViewChanged;
     }
-    if (view != View::Intervals && x >= 24 && x < 456 && y >= RESULT_ROW_Y &&
-        y < RESULT_ROW_Y + static_cast<int>(ROWS) * RESULT_ROW_HEIGHT) {
-        const auto row = (y - RESULT_ROW_Y) / RESULT_ROW_HEIGHT;
+    const auto row = rowAt(x, y, RESULT_ROW_Y, RESULT_ROW_HEIGHT);
+    if (view != View::Intervals && row < ROWS) {
         if (view == View::Ranking) {
             const auto index = page * ROWS + row;
             if (index >= results.size()) { return Action::None; }
@@ -222,8 +213,9 @@ screens::GameResults::Action screens::GameResults::handleTouch(int x, int y) {
         }
         return Action::ViewChanged;
     }
-    if (y < BUTTON_Y || y >= BUTTON_Y + BUTTON_H) { return Action::None; }
-    if (view == View::Ranking && canRetry(archiveStatus) && x >= RETRY_X && x < RETRY_X + RETRY_WIDTH) {
+    if (!isBottomButtonRow(y)) { return Action::None; }
+    if (view == View::Ranking && services::gameplay::canRetryArchive(archiveStatus) &&
+        x >= RETRY_X && x < RETRY_X + RETRY_WIDTH) {
         return Action::RetryArchive;
     }
     if (view == View::Ranking && archiveStatus == ArchiveStatus::Full && x >= CLEAR_X && x < CLEAR_X + CLEAR_WIDTH) {
@@ -236,13 +228,7 @@ screens::GameResults::Action screens::GameResults::handleTouch(int x, int y) {
     } else if (view == View::Intervals) {
         count = passageIntervals::count(selectedPassage());
     }
-    if (x >= PREVIOUS_X && x < PREVIOUS_X + NAV_W && currentPage > 0) {
-        --currentPage;
-        pageDirty = true;
-        return Action::PageChanged;
-    }
-    if (x >= NEXT_X && x < NEXT_X + NAV_W && (currentPage + 1) * ROWS < count) {
-        ++currentPage;
+    if (changePageAt(x, currentPage, count)) {
         pageDirty = true;
         return Action::PageChanged;
     }

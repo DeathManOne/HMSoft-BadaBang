@@ -22,33 +22,27 @@
  */
 
 #include "screens/wifi.h"
+#include "screens/palette.h"
+#include "database/nvs.h"
 #include "screens/headerButton.h"
 #include "screens/menuGrid.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 
 namespace {
     using screens::menuGrid::Cell;
+    using screens::menuGrid::drawButton;
     using services::wifi::Status;
     constexpr Cell NETWORK{24, 94, 432, 45};
     constexpr Cell PASSWORD{24, 151, 432, 45};
-    constexpr Cell CONNECT{24, 246, 432, 50};
+    using screens::menuGrid::BOTTOM_ACTION;
 
-    bool isConnected(Status status) {
-        return status == Status::Connected || status == Status::ConnectedSaveFailed;
-    }
-
-    void button(ST7796S::MSP4021& tft, const Cell& cell, const char* text) {
-        tft.rectFill(cell.x, cell.y, cell.width, cell.height, tft.rgb(40, 54, 72));
-        tft.textCenter(cell.x, cell.y, cell.width, cell.height, text);
-    }
 }
 
 void screens::Wifi::open(const std::string& savedNetwork) {
     field = Field::None;
-    error = nullptr;
+    error.clear();
     ssid = savedNetwork;
     clearPassword();
 }
@@ -59,19 +53,19 @@ void screens::Wifi::draw(ST7796S::MSP4021& tft, services::wifi::Status status) {
         return;
     }
 
-    tft.fillScreen(tft.rgb(17, 26, 38));
-    tft.setTextColor(tft.rgb(245, 248, 252));
-    tft.setFont(ST7796S::DejaVuSans_Bold_24);
-    tft.textCenterLeft(24, 20, 260, 40, "Wi-Fi");
+    tft.fillScreen(screens::palette::background(tft));
+    tft.setTextColor(screens::palette::text(tft));
+    screens::menuGrid::drawTitle(tft, "Wi-Fi");
     tft.setFont(ST7796S::DejaVuSans_16);
-    button(tft, {headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT}, "Back");
-    button(tft, NETWORK, ssid.empty() ? "Network name" : ssid.c_str());
-    button(tft, PASSWORD, password.empty() ? "Password" : "Password entered");
+    const uint16_t tile = screens::palette::tile(tft);
+    headerButton::draw(tft, tile, "Back");
+    drawButton(tft, NETWORK, tile, ssid.empty() ? "Network name" : ssid.c_str());
+    drawButton(tft, PASSWORD, tile, password.empty() ? "Password" : "Password entered");
     if (status != Status::Connecting) {
-        button(tft, CONNECT, isConnected(status) ? "Disconnect" : "Connect");
+        drawButton(tft, BOTTOM_ACTION, tile, services::wifi::isConnected(status) ? "Disconnect" : "Connect");
     }
-    const char* message = error;
-    if (!message) {
+    const char* message = error.c_str();
+    if (error.empty()) {
         switch (status) {
             case Status::Connecting: message = "Connecting..."; break;
             case Status::Connected: message = "Connected"; break;
@@ -89,17 +83,21 @@ screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, i
         const std::string value = tft.KRead();
         tft.KSetText("");
         if (field == Field::Network) {
-            if (value.size() <= 32) {
+            if (value.size() <= database::nvs::WIFI_SSID_MAX_BYTES) {
                 if (ssid != value) { clearPassword(); }
                 ssid = value;
             }
-            else { error = "Network name must be at most 32 bytes"; }
+            else {
+                error = "Network name must be at most " + std::to_string(database::nvs::WIFI_SSID_MAX_BYTES) + " bytes";
+            }
         } else {
-            if (value.size() <= 64) {
+            if (value.size() <= database::nvs::WIFI_PASSWORD_MAX_BYTES) {
                 password = value;
                 passwordEdited = true;
             }
-            else { error = "Password must be at most 64 bytes"; }
+            else {
+                error = "Password must be at most " + std::to_string(database::nvs::WIFI_PASSWORD_MAX_BYTES) + " bytes";
+            }
         }
         field = Field::None;
         return Action::Redraw;
@@ -108,24 +106,24 @@ screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, i
         clearPassword();
         return Action::Back;
     }
-    if (CONNECT.contains(x, y)) {
+    if (BOTTOM_ACTION.contains(x, y)) {
         if (status == Status::Connecting) { return Action::None; }
-        if (isConnected(status)) {
-            error = nullptr;
+        if (services::wifi::isConnected(status)) {
+            error.clear();
             return Action::Disconnect;
         }
         if (ssid.empty()) {
             error = "Enter a network name";
             return Action::Redraw;
         }
-        error = nullptr;
+        error.clear();
         return Action::Connect;
     }
     if (NETWORK.contains(x, y)) { field = Field::Network; }
     else if (PASSWORD.contains(x, y)) { field = Field::Password; }
     else { return Action::None; }
 
-    error = nullptr;
+    error.clear();
     tft.KSetText(field == Field::Network ? ssid.c_str() : "");
     return Action::Redraw;
 }

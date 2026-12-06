@@ -22,6 +22,7 @@
  */
 
 #include "database/games.h"
+#include "utilities/duration.h"
 #include "utilities/json/reader.h"
 #include "utilities/json/writer.h"
 #include <algorithm>
@@ -29,7 +30,18 @@
 #include <utility>
 
 namespace {
-    constexpr char EMPTY_ARCHIVE[] = "{\"games\":[]}";
+    constexpr char PASSAGES_KEY[] = "passages";
+    constexpr char PLAYER_ID_KEY[] = "player_id";
+    constexpr char GUEST_KEY[] = "guest";
+    constexpr char ROUND_KEY[] = "round";
+    constexpr char TOTAL_MS_KEY[] = "total_ms";
+    constexpr char INTERVALS_KEY[] = "intervals_ms";
+    constexpr char DISTINCT_INTERVALS_KEY[] = "distinct_intervals_ms";
+    constexpr char TRUNCATED_KEY[] = "intervals_truncated";
+
+    std::string fieldPrefix(const char* key) {
+        return std::string("\"") + key + "\":";
+    }
 
     struct StatsQuery {
         explicit StatsQuery(uint64_t id) : playerId(id) {}
@@ -49,37 +61,42 @@ namespace {
         return true;
     }
 
-    bool readIntervals(const utilities::json::Reader& passage, const char* key,
-                       std::vector<unsigned long>& intervals) {
+    template <typename ReadValue>
+    bool readOptionalField(const utilities::json::Reader& passage, const char* key, ReadValue readValue) {
         const char* begin = nullptr;
         const char* end = nullptr;
         bool duplicate = false;
         const bool present = passage.valueRange(key, begin, end, &duplicate);
-        return !duplicate && (!present || passage.visitUnsigned(key, appendInterval, &intervals));
+        return !duplicate && (!present || readValue());
+    }
+
+    bool readIntervals(const utilities::json::Reader& passage, const char* key,
+                       std::vector<unsigned long>& intervals) {
+        return readOptionalField(passage, key, [&] {
+            return passage.visitUnsigned(key, appendInterval, &intervals);
+        });
     }
 
     bool readOptionalFlag(const utilities::json::Reader& passage, const char* key, bool& value) {
-        const char* begin = nullptr;
-        const char* end = nullptr;
-        bool duplicate = false;
-        const bool present = passage.valueRange(key, begin, end, &duplicate);
-        return !duplicate && (!present || passage.boolean(key, value));
+        return readOptionalField(passage, key, [&] {
+            return passage.boolean(key, value);
+        });
     }
 
     bool readPassage(const utilities::json::Reader& passage, void* context) {
         auto& query = *static_cast<StatsQuery*>(context);
         uint64_t id = 0;
-        if (!passage.unsignedInteger("player_id", id)) { return false; }
+        if (!passage.unsignedInteger(PLAYER_ID_KEY, id)) { return false; }
         if (id != query.playerId) { return true; }
-        bool guest = id == 0;
-        if (!readOptionalFlag(passage, "guest", guest)) { return false; }
+        bool guest = id == services::gameplay::GUEST_PLAYER_ID;
+        if (!readOptionalFlag(passage, GUEST_KEY, guest)) { return false; }
         if (guest) { return true; }
         uint64_t totalMs = 0;
         auto& stats = query.stats;
-        if (!passage.unsignedInteger("total_ms", totalMs)) { return false; }
+        if (!passage.unsignedInteger(TOTAL_MS_KEY, totalMs)) { return false; }
         if (query.history || query.selected) {
             uint64_t round = 0;
-            if (!passage.unsignedInteger("round", round) || round == 0) { return false; }
+            if (!passage.unsignedInteger(ROUND_KEY, round) || round == 0) { return false; }
             if (query.history) {
                 query.history->push_back({query.gameNumber, round, totalMs});
             } else if (round == query.selected->round && totalMs == query.selected->totalMs) {
@@ -90,18 +107,16 @@ namespace {
                 query.details.playerId = id;
                 query.details.round = static_cast<unsigned>(round);
                 query.details.totalMs = static_cast<unsigned long>(totalMs);
-                query.found = readOptionalFlag(passage, "intervals_truncated", query.details.intervalsTruncated) &&
-                              readIntervals(passage, "intervals_ms", query.details.intervalsMs) &&
-                              readIntervals(passage, "distinct_intervals_ms", query.details.distinctIntervalsMs);
+                query.found = readOptionalFlag(passage, TRUNCATED_KEY, query.details.intervalsTruncated) &&
+                              readIntervals(passage, INTERVALS_KEY, query.details.intervalsMs) &&
+                              readIntervals(passage, DISTINCT_INTERVALS_KEY, query.details.distinctIntervalsMs);
                 return query.found;
             }
             return true;
         }
-        if (totalMs > std::numeric_limits<uint64_t>::max() - stats.totalMs) {
+        if (!utilities::duration::accumulate(totalMs, stats.passages == 0, stats.totalMs, stats.fastestMs)) {
             return false;
         }
-        if (stats.passages == 0 || totalMs < stats.fastestMs) { stats.fastestMs = totalMs; }
-        stats.totalMs += totalMs;
         ++stats.passages;
         return true;
     }
@@ -110,17 +125,14 @@ namespace {
         auto& query = *static_cast<StatsQuery*>(context);
         ++query.gameNumber;
         if (query.selected && query.selected->gameNumber != query.gameNumber) { return true; }
-        return game.visitObjects("passages", readPassage, context);
-    }
-
-    std::size_t jsonOffset(const std::string& content) {
-        return content.compare(0, 3, "\xEF\xBB\xBF") == 0 ? 3U : 0U;
+        return game.visitObjects(PASSAGES_KEY, readPassage, context);
     }
 
     bool readHistory(const std::string& content, StatsQuery& query) {
-        const auto offset = jsonOffset(content);
-        return content.find_first_not_of(" \t\r\n", offset) == std::string::npos ||
-               utilities::json::Reader(content.c_str() + offset).visitObjects("games", readGame, &query);
+        const auto offset = utilities::json::utf8BomSize(content.c_str());
+        return utilities::json::isBlank(content, offset) ||
+               utilities::json::Reader(content.c_str() + offset)
+                   .visitObjects(database::games::ARCHIVE_KEY, readGame, &query);
     }
 
     bool countGame(const utilities::json::Reader&, void* context) {
@@ -177,14 +189,14 @@ database::games::AppendResult database::games::append(
     std::string& content, const std::vector<services::gameplay::PassageResult>& passages,
     const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode) {
     if (passages.empty()) { return AppendResult::Invalid; }
-    const auto jsonStart = jsonOffset(content);
-    const bool initialize = content.find_first_not_of(" \t\r\n", jsonStart) == std::string::npos;
+    const auto jsonStart = utilities::json::utf8BomSize(content.c_str());
+    const bool initialize = utilities::json::isBlank(content, jsonStart);
 
     bool hasGames = false;
     const char* closingBracket = nullptr;
     const char* const source = initialize ? EMPTY_ARCHIVE : content.c_str() + jsonStart;
     const utilities::json::Reader archive(source);
-    if (!archive.visitObjects("games", countGame, &hasGames, &closingBracket)) {
+    if (!archive.visitObjects(ARCHIVE_KEY, countGame, &hasGames, &closingBracket)) {
         return AppendResult::Invalid;
     }
     char header[640];
@@ -199,21 +211,23 @@ database::games::AppendResult database::games::append(
     const auto entryLimit = maxBytes - emptyArchiveBytes;
     std::string entry;
     if (!appendPart(entry, std::string(header, writer.length() - 1), entryLimit) ||
-        !appendPart(entry, ",\"passages\":[", entryLimit)) {
+        !appendPart(entry, "," + fieldPrefix(PASSAGES_KEY) + "[", entryLimit)) {
         return AppendResult::GameTooLarge;
     }
     const char* separator = "";
     for (const auto& passage : passages) {
-        std::string fields = std::string(separator) + "{\"player_id\":" + std::to_string(passage.playerId);
-        if (passage.playerId == 0) { fields += passage.guest ? ",\"guest\":true" : ",\"guest\":false"; }
-        fields += ",\"round\":" + std::to_string(passage.round);
-        fields += ",\"total_ms\":" + std::to_string(passage.totalMs);
-        fields += ",\"intervals_ms\":";
+        std::string fields = std::string(separator) + "{" + fieldPrefix(PLAYER_ID_KEY) + std::to_string(passage.playerId);
+        if (passage.playerId == services::gameplay::GUEST_PLAYER_ID) {
+            fields += "," + fieldPrefix(GUEST_KEY) + (passage.guest ? "true" : "false");
+        }
+        fields += "," + fieldPrefix(ROUND_KEY) + std::to_string(passage.round);
+        fields += "," + fieldPrefix(TOTAL_MS_KEY) + std::to_string(passage.totalMs);
+        fields += "," + fieldPrefix(INTERVALS_KEY);
         if (!appendPart(entry, fields, entryLimit) ||
             !appendIntervals(entry, passage.intervalsMs, entryLimit) ||
-            !appendPart(entry, ",\"distinct_intervals_ms\":", entryLimit) ||
+            !appendPart(entry, "," + fieldPrefix(DISTINCT_INTERVALS_KEY), entryLimit) ||
             !appendIntervals(entry, passage.distinctIntervalsMs, entryLimit) ||
-            (passage.intervalsTruncated && !appendPart(entry, ",\"intervals_truncated\":true", entryLimit)) ||
+            (passage.intervalsTruncated && !appendPart(entry, "," + fieldPrefix(TRUNCATED_KEY) + "true", entryLimit)) ||
             !appendPart(entry, "}", entryLimit)) {
             return AppendResult::GameTooLarge;
         }

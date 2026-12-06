@@ -115,6 +115,23 @@ namespace {
     size_t peerIndex = 0;
     const char* bluetoothStatus = nullptr;
 
+    void startFirmwareCheck() {
+        checkFirmwareAfterWifi = false;
+        activePage = Page::Settings;
+        settingsScreen.setDataStatus(nullptr);
+        firmware::check();
+        displayService::invalidate();
+    }
+
+    bool canIncreasePlayerCount() {
+        return selectedPlayerCount < services::storage::players().size() &&
+               services::gameplay::canConfigure(selectedRounds, selectedPlayerCount + 1);
+    }
+
+    bool canIncreaseRoundCount() {
+        return services::gameplay::canConfigure(selectedRounds + 1, selectedPlayerCount);
+    }
+
     const database::players::Player* selectedRosterPlayer() {
         const auto& roster = services::storage::players();
         return selectedPlayer != 0 && selectedPlayer <= roster.size() ? &roster[selectedPlayer - 1] : nullptr;
@@ -142,11 +159,14 @@ namespace {
         } while (std::find(pickedPlayers.begin(), pickedPlayers.end(), selectedPlayer) != pickedPlayers.end());
     }
 
-    void openBluetooth() {
+    displayService::TouchAction requestBluetoothScan() {
+        using displayService::TouchAction;
+        if (bluetooth::reconnectPending()) { return TouchAction::None; }
         bluetoothReturnPage = activePage;
         activePage = Page::Bluetooth;
         peerIndex = 0;
         bluetoothStatus = nullptr;
+        return TouchAction::Scan;
     }
 
     void refreshArchiveUsage() {
@@ -280,11 +300,8 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
     const auto connection = wifi::poll();
     if (connection != wifiStatus && activePage == Page::Wifi) { invalidate(); }
     wifiStatus = connection;
-    if (activePage == Page::Wifi && checkFirmwareAfterWifi && connection == wifi::Status::Connected) {
-        checkFirmwareAfterWifi = false;
-        activePage = Page::Settings;
-        firmware::check();
-        invalidate();
+    if (activePage == Page::Wifi && checkFirmwareAfterWifi && wifi::isConnected(connection)) {
+        startFirmwareCheck();
     }
     const auto firmwareState = firmware::snapshot();
     if (firmwareState.status != firmwareStatus || firmwareState.progress != firmwareProgress) {
@@ -368,15 +385,14 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
         const unsigned slot = static_cast<unsigned>(pickedPlayers.size()) + 1;
         std::string label = player != nullptr
             ? database::players::displayName(*player)
-            : canSelect ? "Guest" : "Guest (no players registered)";
+            : services::gameplay::GUEST_NAME;
+        if (player == nullptr && !canSelect) { label += " (no players registered)"; }
         if (selectedPlayerCount > 1) {
             label = "Player " + std::to_string(slot) + "/" + std::to_string(selectedPlayerCount) + ": " + label;
         }
         gameSelection.draw(*tft, selectedRounds, selectedPlayerCount, slot,
                            label, canSelect, roster.size() > 1,
-                           selectedPlayerCount < roster.size() &&
-                               gameplay::canConfigure(selectedRounds, selectedPlayerCount + 1),
-                           gameplay::canConfigure(selectedRounds + 1, selectedPlayerCount),
+                           canIncreasePlayerCount(), canIncreaseRoundCount(),
                            gameWeaponName(), !gameWeapons.empty(), redrawScreen, selectedMode);
         return;
     }
@@ -437,7 +453,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     const bool activate = pressed && !touchPressed;
     touchPressed = pressed;
     if (!activate) { return TouchAction::None; }
-    if (firmwareStatus == firmware::Status::Installing || firmwareStatus == firmware::Status::Restarting) {
+    if (firmware::isInstallingOrRestarting(firmwareStatus)) {
         return TouchAction::None;
     }
     if (running) {
@@ -458,9 +474,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 invalidate();
                 return TouchAction::None;
             case screens::Home::Action::Connect:
-                if (bluetooth::reconnectPending()) { return TouchAction::None; }
-                openBluetooth();
-                return TouchAction::Scan;
+                return requestBluetoothScan();
             case screens::Home::Action::Disconnect:
                 return TouchAction::Disconnect;
             case screens::Home::Action::Settings:
@@ -707,11 +721,8 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 invalidate();
                 return TouchAction::None;
             case screens::Settings::Action::FirmwareUpdate:
-                if (wifiStatus == wifi::Status::Connected ||
-                    wifiStatus == wifi::Status::ConnectedSaveFailed) {
-                    settingsScreen.setDataStatus(nullptr);
-                    firmware::check();
-                    invalidate();
+                if (wifi::isConnected(wifiStatus)) {
+                    startFirmwareCheck();
                     return TouchAction::None;
                 }
                 if (wifiStatus == wifi::Status::Offline) { wifi::connectSaved(); }
@@ -734,9 +745,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 invalidate();
                 return TouchAction::None;
             case screens::TargetTest::Action::Connect:
-                if (bluetooth::reconnectPending()) { return TouchAction::None; }
-                openBluetooth();
-                return TouchAction::Scan;
+                return requestBluetoothScan();
             case screens::TargetTest::Action::Reset:
                 targetTestScreen.reset();
                 invalidate();
@@ -767,7 +776,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 }
                 break;
             case screens::GameSelection::Action::MoreRounds:
-                if (gameplay::canConfigure(selectedRounds + 1, selectedPlayerCount)) {
+                if (canIncreaseRoundCount()) {
                     ++selectedRounds;
                     invalidate();
                 }
@@ -780,8 +789,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 }
                 break;
             case screens::GameSelection::Action::MorePlayers:
-                if (selectedPlayerCount < services::storage::players().size() &&
-                    gameplay::canConfigure(selectedRounds, selectedPlayerCount + 1)) {
+                if (canIncreasePlayerCount()) {
                     ++selectedPlayerCount;
                     resetPlayerSelection();
                     invalidate();
@@ -867,9 +875,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         }
         if (!mainScreen.handleTouch(x, y)) { return TouchAction::None; }
         if (screenConnected) { return TouchAction::Start; }
-        if (bluetooth::reconnectPending()) { return TouchAction::None; }
-        openBluetooth();
-        return TouchAction::Scan;
+        return requestBluetoothScan();
     }
 
     const size_t count = bluetooth::scanResults().size();

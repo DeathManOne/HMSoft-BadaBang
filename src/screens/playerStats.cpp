@@ -22,12 +22,15 @@
  */
 
 #include "screens/playerStats.h"
+#include "screens/palette.h"
+#include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
+#include "screens/menuGrid.h"
 #include "services/storage.h"
+#include "utilities/duration.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
-#include <fonts/DejaVuSans_Bold_24.h>
 #include <cstdio>
 
 namespace {
@@ -39,9 +42,7 @@ namespace {
 
     void drawTime(ST7796S::MSP4021& tft, const char* label, uint64_t ms, int y) {
         char value[48];
-        std::snprintf(value, sizeof(value), "%llu . %03llu sec",
-                      static_cast<unsigned long long>(ms / 1000),
-                      static_cast<unsigned long long>(ms % 1000));
+        utilities::duration::format(value, sizeof(value), ms);
         tft.textCenterLeft(40, y, 208, 30, label);
         tft.textCenterRight(248, y, 192, 30, value);
     }
@@ -54,21 +55,15 @@ void screens::PlayerStats::open(const database::players::Player& player) {
 }
 
 void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
-    const uint16_t tile = tft.rgb(40, 54, 72);
-    tft.fillScreen(tft.rgb(17, 26, 38));
-    tft.setTextColor(tft.rgb(245, 248, 252));
-    tft.setFont(ST7796S::DejaVuSans_Bold_24);
-    tft.textCenterLeft(24, 20, 260, 40, "Player statistics");
+    const uint16_t tile = screens::palette::tile(tft);
+    tft.fillScreen(screens::palette::background(tft));
+    tft.setTextColor(screens::palette::text(tft));
+    screens::menuGrid::drawTitle(tft, "Player statistics");
     tft.setFont(ST7796S::DejaVuSans_16);
-    tft.rectFill(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, tile);
-    tft.textCenter(headerButton::X, headerButton::Y, headerButton::WIDTH, headerButton::HEIGHT, "Back");
+    headerButton::draw(tft, tile, "Back");
 
     std::string visibleName = name;
-    while (!visibleName.empty() && tft.textWidth(visibleName.c_str()) > 432) {
-        size_t end = visibleName.size() - 1;
-        while (end > 0 && (static_cast<unsigned char>(visibleName[end]) & 0xC0U) == 0x80U) { --end; }
-        visibleName.resize(end);
-    }
+    screens::catalogLayout::fitText(tft, visibleName, 432);
     tft.textCenterLeft(24, 62, 432, 34, visibleName.c_str());
 
     tft.rectFill(24, 103, 432, 128, tile);
@@ -90,7 +85,7 @@ void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
 
     tft.rectFill(HISTORY_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, tile);
     tft.textCenter(HISTORY_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, "History");
-    tft.rectFill(EDIT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, tft.rgb(0, 112, 99));
+    tft.rectFill(EDIT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, screens::palette::accent(tft));
     tft.textCenter(EDIT_X, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT, "Edit");
 }
 

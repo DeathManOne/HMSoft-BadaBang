@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include "utilities/hash.h"
 #include "utilities/version.h"
 
 namespace services::update {
@@ -32,11 +33,15 @@ namespace services::update {
         Installing, FirmwareUnavailable, SizeMismatch, HashMismatch, FlashFailed, Restarting
     };
 
+    constexpr bool isInstallingOrRestarting(Status status) {
+        return status == Status::Installing || status == Status::Restarting;
+    }
+
     /** @brief Coherent copy of the OTA state, safe to read from the application loop. */
     struct Snapshot {
         Status status = Status::Idle;
         char version[utilities::version::TEXT_SIZE] = {};
-        char sha256[65] = {};
+        char sha256[utilities::hash::SHA256_TEXT_SIZE] = {};
         uint32_t size = 0;
         uint8_t progress = 0;
     };

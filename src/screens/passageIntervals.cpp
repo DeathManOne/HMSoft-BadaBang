@@ -23,6 +23,7 @@
 
 #include "screens/passageIntervals.h"
 #include "screens/catalogLayout.h"
+#include "utilities/duration.h"
 
 #include <MSP4021.h>
 #include <algorithm>
@@ -34,7 +35,7 @@ namespace {
     void drawTime(ST7796S::MSP4021& tft, int x, int y, const std::vector<unsigned long>& values, std::size_t index) {
         char text[32] = "--";
         if (index < values.size()) {
-            std::snprintf(text, sizeof(text), "%lu . %03lu", values[index] / 1000UL, values[index] % 1000UL);
+            utilities::duration::format(text, sizeof(text), values[index], "", false);
         }
         tft.textCenterRight(x, y, 108, 27, text);
     }
@@ -55,8 +56,7 @@ void screens::passageIntervals::draw(ST7796S::MSP4021& tft, const char* subtitle
         tft.textCenterRight(284, 79, 156, 28, "First hits");
         if (passage) {
             char summary[48];
-            std::snprintf(summary, sizeof(summary), "Round time: %lu . %03lu sec",
-                          passage->totalMs / 1000UL, passage->totalMs % 1000UL);
+            utilities::duration::format(summary, sizeof(summary), passage->totalMs, "Round time: ");
             tft.textCenterLeft(24, 298, 432, 22, summary);
         }
     } else {
@@ -67,7 +67,7 @@ void screens::passageIntervals::draw(ST7796S::MSP4021& tft, const char* subtitle
     const auto first = page * ROWS;
     for (std::size_t row = 0; row < ROWS && first + row < entries; ++row) {
         const auto index = first + row;
-        const int y = 110 + static_cast<int>(row) * 28;
+        const int y = rowY(row, RESULT_ROW_Y, RESULT_ROW_HEIGHT);
         char number[24];
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(index + 1));
         tft.textCenterLeft(40, y, 64, 27, number);
@@ -75,7 +75,7 @@ void screens::passageIntervals::draw(ST7796S::MSP4021& tft, const char* subtitle
         drawTime(tft, 332, y, passage->distinctIntervalsMs, index);
     }
     if (entries == 0) {
-        tft.textCenterLeft(40, 110, 400, 27, passage ? "No intervals recorded" : "Passage unavailable");
+        tft.textCenterLeft(40, RESULT_ROW_Y, 400, 27, passage ? "No intervals recorded" : "Passage unavailable");
     }
     drawNavigation(tft, page, entries);
 }

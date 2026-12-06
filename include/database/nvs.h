@@ -27,6 +27,8 @@
 #include <cstdint>
 
 namespace database::nvs {
+    constexpr std::size_t BLUETOOTH_ADDRESS_TEXT_SIZE = 18;
+
     /**
      * Initializes the HMSoft NVS namespace.
      * Repeated calls are harmless after a successful initialization.
@@ -98,10 +100,13 @@ namespace database::nvs {
      */
     bool getWifiSSID(char* buffer, size_t size);
 
+    constexpr std::size_t WIFI_SSID_MAX_BYTES = 32;
+    constexpr std::size_t WIFI_PASSWORD_MAX_BYTES = 64;
+
     /** @brief Network credentials stored together in one NVS entry. */
     struct WifiCredentials {
-        char ssid[33] = {};     ///< Network name with space for its null terminator.
-        char password[65] = {}; ///< Password with space for its null terminator, or an empty string for an open network.
+        char ssid[WIFI_SSID_MAX_BYTES + 1] = {};         ///< Network name with space for its null terminator.
+        char password[WIFI_PASSWORD_MAX_BYTES + 1] = {}; ///< Password with space for its null terminator, or an empty string for an open network.
     };
 
     /**
