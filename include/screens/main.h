@@ -62,7 +62,7 @@ namespace screens {
          * @brief Tests whether the touchscreen coordinates fall inside the action button.
          * @param x Horizontal coordinate in pixels.
          * @param y Vertical coordinate in pixels.
-         * @return True if the coordinates are inside the button.
+         * @return True if the displayed action button is enabled and contains the touch.
          */
         bool handleTouch(int x, int y) const;
         /**
@@ -76,7 +76,7 @@ namespace screens {
          * @brief Checks the area used by Results after the final passage.
          * @param x Horizontal coordinate in pixels.
          * @param y Vertical coordinate in pixels.
-         * @return True when the coordinates fall inside the area. The caller checks whether Results is available.
+         * @return True when the displayed Results button contains the touch.
          */
         bool handleResultsTouch(int x, int y) const;
     };

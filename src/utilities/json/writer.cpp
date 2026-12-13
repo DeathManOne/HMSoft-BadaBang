@@ -24,7 +24,9 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include "utilities/json/writer.h"
+#include "utilities/text.h"
 
 using utilities::json::Writer;
 
@@ -39,6 +41,11 @@ bool Writer::_beforeValue(const char* const key) {
         return true;
     }
 
+    if (key == nullptr) {
+        _invalidate();
+        return false;
+    }
+
     Context& context = _contexts[_depth - 1U];
     if (!context.first) {
         if (!_append(','))
@@ -46,21 +53,7 @@ bool Writer::_beforeValue(const char* const key) {
     }
 
     context.first = false;
-    if (key == nullptr) {
-        _invalidate();
-        return false;
-    }
     return _appendQuoted(key) && _append(':');
-}
-
-bool Writer::_push() {
-    if (!_valid || _depth >= MAX_DEPTH) {
-        _invalidate();
-        return false;
-    }
-    _contexts[_depth].first = true;
-    ++_depth;
-    return true;
 }
 
 bool Writer::_append(const char value) {
@@ -73,9 +66,7 @@ bool Writer::_append(const char* const value) {
         return false;
     }
 
-    size_t valueLength = 0U;
-    while (value[valueLength] != '\0') { ++valueLength; }
-    return _write(value, valueLength);
+    return _write(value, std::strlen(value));
 }
 
 bool Writer::_appendFormatted(const char* const format, ...) {
@@ -101,39 +92,29 @@ bool Writer::_appendFormatted(const char* const format, ...) {
 bool Writer::_appendQuoted(const char* const value) {
     if (value == nullptr || !_append('"')) { return false; }
 
-    constexpr char HEX[] = "0123456789ABCDEF";
     for (size_t index = 0U; value[index] != '\0'; ++index) {
         const uint8_t character = static_cast<uint8_t>(value[index]);
+        char escaped;
         switch (character) {
-            case '"':
-                if (!_append("\\\"")) { return false; }
-                break;
-            case '\\':
-                if (!_append("\\\\")) { return false; }
-                break;
-            case '\b':
-                if (!_append("\\b")) { return false; }
-                break;
-            case '\f':
-                if (!_append("\\f")) { return false; }
-                break;
-            case '\n':
-                if (!_append("\\n")) { return false; }
-                break;
-            case '\r':
-                if (!_append("\\r")) { return false; }
-                break;
-            case '\t':
-                if (!_append("\\t")) { return false; }
-                break;
+            case '"': escaped = '"'; break;
+            case '\\': escaped = '\\'; break;
+            case '\b': escaped = 'b'; break;
+            case '\f': escaped = 'f'; break;
+            case '\n': escaped = 'n'; break;
+            case '\r': escaped = 'r'; break;
+            case '\t': escaped = 't'; break;
             default:
                 if (character < 0x20U) {
-                    if (!_append("\\u00") || !_append(HEX[(character >> 4U) & 0x0FU]) || !_append(HEX[character & 0x0FU]))
-                        { return false; }
+                    const char sequence[] = {'\\', 'u', '0', '0',
+                        utilities::text::hexDigit(character >> 4U, true),
+                        utilities::text::hexDigit(character & 0x0FU, true)};
+                    if (!_write(sequence, sizeof(sequence))) { return false; }
                 } else if (!_append(static_cast<char>(character)))
                     { return false; }
-                break;
+                continue;
         }
+        const char sequence[] = {'\\', escaped};
+        if (!_write(sequence, sizeof(sequence))) { return false; }
     }
     return _append('"');
 }
@@ -152,8 +133,7 @@ bool Writer::_write(const char* const data, const size_t length) {
         return false;
     }
 
-    for (size_t index = 0U; index < length; ++index)
-        { _buffer[_length + index] = data[index]; }
+    std::memmove(_buffer + _length, data, length);
     _length += length;
     _buffer[_length] = '\0';
     return true;
@@ -181,7 +161,9 @@ bool Writer::beginObject(const char* const key) {
 
     if (!_beforeValue(key) || !_append('{'))
         { return false; }
-    return _push();
+    _contexts[_depth].first = true;
+    ++_depth;
+    return true;
 }
 
 bool Writer::endObject() {
@@ -228,14 +210,7 @@ bool Writer::number(const char* const key, const double value, const uint8_t dec
 
     if (!_beforeValue(key))
         { return false; }
-    char format[8];
-
-    const int written = std::snprintf(format, sizeof(format), "%%.%uf", static_cast<unsigned>(decimals));
-    if (written <= 0 || static_cast<size_t>(written) >= sizeof(format)) {
-        _invalidate();
-        return false;
-    }
-    return _appendFormatted(format, value);
+    return _appendFormatted("%.*f", static_cast<int>(decimals), value);
 }
 
 bool Writer::complete() const {

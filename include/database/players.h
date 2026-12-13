@@ -23,18 +23,28 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace database::players {
+    constexpr std::size_t MAX_NAME_BYTES = 63;
     constexpr char ROSTER_KEY[] = "players";
+    constexpr char EMPTY_ROSTER[] = "{\"players\":[]}";
+
+    inline bool hasRequiredName(const std::string& firstname, const std::string& lastname) {
+        return !firstname.empty() || !lastname.empty();
+    }
+
     /** @brief Player names from the editor. At least one of firstname and lastname must be present. */
     struct Draft {
         std::string firstname;
         std::string lastname;
         std::string surname; /**< Optional nickname. */
     };
+
+    bool isValidDraft(const Draft& draft);
 
     /** @brief A registered player loaded from the roster. */
     struct Player {

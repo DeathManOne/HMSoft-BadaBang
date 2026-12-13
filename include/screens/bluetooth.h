@@ -23,11 +23,11 @@
 
 #pragma once
 
-#include "services/bluetooth.h"
 #include <cstddef>
 #include <string>
 
 namespace ST7796S { class MSP4021; }
+namespace services::bluetooth { struct ScanResult; }
 
 namespace screens {
     class Bluetooth final {
@@ -54,11 +54,13 @@ namespace screens {
                   std::size_t selection, std::size_t count, const char* status, bool fullRedraw);
 
         /**
-         * @brief Maps a touch position to a button action regardless of button visibility.
+         * @brief Maps a touch position to an available button action.
          * @param x Horizontal touch coordinate in pixels.
          * @param y Vertical touch coordinate in pixels.
+         * @param selection One-based position of the selected device.
+         * @param count Total number of scan results.
          * @return The action for the touched button area, or Action::None outside all button areas.
          */
-        Action handleTouch(int x, int y) const;
+        Action handleTouch(int x, int y, std::size_t selection, std::size_t count) const;
     };
 }

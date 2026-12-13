@@ -27,17 +27,7 @@
 
 namespace services::settings {
     /** @brief Touch orientation and affine coefficients for the normal display orientation. */
-    struct Calibration {
-        bool swapXY = false;
-        bool invertX = false;
-        bool invertY = false;
-        float coeffXA = 0.0f;
-        float coeffXB = 0.0f;
-        float coeffXC = 0.0f;
-        float coeffYA = 0.0f;
-        float coeffYB = 0.0f;
-        float coeffYC = 0.0f;
-    };
+    using Calibration = database::nvs::TouchCalibration;
 
     /** @brief Persisted BLE client configuration. */
     struct Bluetooth {

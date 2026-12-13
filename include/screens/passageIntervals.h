@@ -23,9 +23,10 @@
 
 #pragma once
 
-#include "services/gameplay.h"
+#include <cstddef>
 
 namespace ST7796S { class MSP4021; }
+namespace services::gameplay { struct PassageResult; }
 
 namespace screens::passageIntervals {
     /**

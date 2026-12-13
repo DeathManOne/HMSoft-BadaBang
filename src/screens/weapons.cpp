@@ -42,18 +42,13 @@ void screens::Weapons::open() {
 
 void screens::Weapons::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     const bool listChanged = page != previousPage;
+    const bool redrawList = fullRedraw || listChanged;
     const bool modeChanged = deleting != previousDeleting;
     const char* prompt = deleting ? "Select a weapon" : nullptr;
-    if (fullRedraw) {
-        drawFrame(tft, "Weapons", prompt, "Home");
-    } else {
-        if (listChanged) { clearList(tft); }
-        if (modeChanged) { drawPrompt(tft, prompt); }
-    }
-    if (fullRedraw || listChanged) { drawEntries(tft); }
-    if (fullRedraw || listChanged || modeChanged) {
-        drawButtons(tft, available, !entries.empty(), deleting,
-                    hasPreviousPage(page), hasNextPage(page, entries.size()));
+    refreshCatalogFrame(tft, "Weapons", prompt, fullRedraw, listChanged, modeChanged);
+    if (redrawList) { drawEntries(tft); }
+    if (redrawList || modeChanged) {
+        drawButtons(tft, available, deleting, page, entries.size());
     }
     previousPage = page;
     previousDeleting = deleting;
@@ -61,24 +56,19 @@ void screens::Weapons::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
 
 void screens::Weapons::drawEntries(ST7796S::MSP4021& tft) const {
     if (entries.empty()) {
-        tft.textCenterLeft(40, 90, 400, 36, available ? "No weapons registered" : "Catalogue unavailable");
+        drawEmptyListMessage(tft, available ? "No weapons registered" : "Catalogue unavailable");
     }
 
-    const size_t first = page * ROWS;
-    for (size_t row = 0; row < ROWS && first + row < entries.size(); ++row) {
+    const size_t first = firstEntryIndex(page);
+    const auto rows = visibleRows(first, entries.size());
+    for (size_t row = 0; row < rows; ++row) {
         const auto& weapon = entries[first + row];
-        char rounds[32] = "-- rounds";
-        if (weapon.hasRoundCount) {
-            std::snprintf(rounds, sizeof(rounds), "%llu round%s",
-                          static_cast<unsigned long long>(weapon.roundCount), weapon.roundCount == 1 ? "" : "s");
-        }
-        char shots[32] = "-- shots";
-        if (weapon.maxShots != 0) {
-            std::snprintf(shots, sizeof(shots), "%llu shot%s",
-                          static_cast<unsigned long long>(weapon.maxShots), weapon.maxShots == 1 ? "" : "s");
-        }
-        const auto energy = weapon.energyMilliJoules == 0
-            ? std::string("--") : database::weapons::formatEnergy(weapon.energyMilliJoules);
+        char rounds[32];
+        formatCount(rounds, sizeof(rounds), weapon.roundCount, "round", weapon.hasRoundCount);
+        char shots[32];
+        formatCount(shots, sizeof(shots), weapon.maxShots, "shot", database::weapons::hasConfiguredValue(weapon.maxShots));
+        const auto energy = database::weapons::hasConfiguredValue(weapon.energyMilliJoules)
+            ? database::weapons::formatEnergy(weapon.energyMilliJoules) : std::string("--");
         char details[96];
         std::snprintf(details, sizeof(details), "%s | %s | %s J", rounds, shots, energy.c_str());
         drawRow(tft, row, weapon.name, details);
@@ -88,22 +78,19 @@ void screens::Weapons::drawEntries(ST7796S::MSP4021& tft) const {
 
 screens::Weapons::Action screens::Weapons::handleTouch(int x, int y) {
     if (headerButton::contains(x, y)) { return Action::Home; }
-    const auto row = rowAt(x, y);
-    if (row < ROWS) {
-        selection = page * ROWS + row;
-        if (selection < entries.size()) {
-            if (!deleting) { return Action::Edit; }
-            deleting = false;
-            return Action::Remove;
-        }
+    const auto count = entries.size();
+    const auto index = entryAt(x, y, page, count);
+    if (index < count) {
+        selection = index;
+        if (!deleting) { return Action::Edit; }
+        deleting = false;
+        return Action::Remove;
     }
-    if (!isBottomButtonRow(y)) { return Action::None; }
-    if (x >= ADD_X && x < ADD_X + ADD_W && available) { return Action::Add; }
-    if (x >= REMOVE_X && x < REMOVE_X + REMOVE_W && !entries.empty()) {
-        deleting = !deleting;
-        return Action::PageChanged;
+    if (ADD_BUTTON.contains(x, y) && available) {
+        deleting = false;
+        return Action::Add;
     }
-    if (changePageAt(x, page, entries.size())) {
+    if (changeCatalogAt(x, y, page, count, deleting)) {
         return Action::PageChanged;
     }
     return Action::None;

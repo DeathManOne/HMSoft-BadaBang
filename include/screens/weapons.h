@@ -60,11 +60,7 @@ namespace screens {
         Action handleTouch(int x, int y);
         /** @return The zero-based catalogue index captured for Action::Edit or Action::Remove. */
         std::size_t selectedIndex() const { return selection; }
-        /** @return Name of the selected entry. The reference remains valid until open() reloads the list. */
-        const std::string& selectedName() const { return entries[selection].name; }
-        /** @return The selected entry's configured maximum shot count, or zero when unspecified. */
-        uint64_t selectedMaxShots() const { return entries[selection].maxShots; }
-        /** @return The selected entry's energy in millijoules, or zero when unspecified. */
-        uint32_t selectedEnergyMilliJoules() const { return entries[selection].energyMilliJoules; }
+        /** @return Selected entry. The reference remains valid until open() reloads the list. */
+        const database::weapons::Weapon& selectedWeapon() const { return entries[selection]; }
     };
 }

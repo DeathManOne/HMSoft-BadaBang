@@ -35,6 +35,6 @@ public:
      * @param playerPosition Zero-based index of an existing player history.
      * @param number One-based target number.
      */
-    void targetTouched(int playerPosition, int number) override;
+    bool targetTouched(int playerPosition, int number) override;
     int nextTarget(int playerPosition) const override;
 };

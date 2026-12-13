@@ -23,9 +23,10 @@
 
 #pragma once
 
-#include "services/storage.h"
+#include <cstddef>
 
 namespace ST7796S { class MSP4021; }
+namespace services::storage { enum class Status; }
 
 namespace screens {
     /** @brief Renders the paginated player roster and its management controls. */

@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "utilities/hash.h"
+#include "utilities/hashSizes.h"
 #include "utilities/version.h"
 
 namespace services::update {

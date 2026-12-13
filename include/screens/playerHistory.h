@@ -24,9 +24,15 @@
 #pragma once
 
 #include "database/games.h"
-#include "database/players.h"
+#include "services/gameplay.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
 
 namespace ST7796S { class MSP4021; }
+namespace database::players { struct Player; }
 
 namespace screens {
     /** @brief Displays a registered player's archived passages and interval details. */
@@ -42,6 +48,8 @@ namespace screens {
         std::size_t selectedPassage = 0;
         std::size_t intervalPage = 0;
         services::gameplay::PassageResult intervals{};
+
+        const services::gameplay::PassageResult* selectedIntervals() const;
 
     public:
         /** @brief Navigation result for the list or passage detail view. */

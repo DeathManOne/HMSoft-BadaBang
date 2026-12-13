@@ -33,15 +33,20 @@ namespace screens {
         bool previousAutoConnect = false;
         bool previousSaveFailed = false;
         bool previousSdMounted = false;
+        bool previousAutoWifi = false;
+        bool previousUpdateAvailable = false;
         const char* calibrationLabel = "Calibrate touchscreen";
         const char* sdLabel = "Remount SD card";
         const char* dataStatus = nullptr;
         const char* updateStatus = nullptr;
         bool updateAvailable = false;
-        bool updateDirty = false;
+        bool statusMessageDirty = false;
         std::string archiveUsage;
-        bool statusDirty = false;
+        bool calibrationLabelDirty = false;
+        bool sdLabelDirty = false;
         enum class Page { Device, Data, Updates };
+        bool hasPreviousPage() const { return page != Page::Device; }
+        bool hasNextPage() const { return page != Page::Updates; }
         Page page = Page::Device;
         Page previousPage = Page::Device;
 
@@ -65,7 +70,7 @@ namespace screens {
          * @brief Sets the data management message shown in place of archive usage.
          * @param label Text that must remain valid until replaced, or nullptr to show archive usage.
          */
-        void setDataStatus(const char* label) { dataStatus = label; updateDirty = true; }
+        void setDataStatus(const char* label) { dataStatus = label; statusMessageDirty = true; }
         /**
          * @brief Updates the status and installation control on the updates page.
          * @param label Text that remains valid until replaced, or nullptr to clear it.
@@ -73,14 +78,17 @@ namespace screens {
          */
         void setUpdateStatus(const char* label, bool available) {
             updateStatus = label;
-            updateDirty = true;
+            statusMessageDirty = true;
             updateAvailable = available;
         }
         /**
          * @brief Stores a copy of the archive usage label for the data management page.
          * @param label Null-terminated text to display when no operation message is set.
          */
-        void setArchiveUsage(const char* label) { archiveUsage = label; }
+        void setArchiveUsage(const char* label) {
+            archiveUsage = label;
+            statusMessageDirty = true;
+        }
         /**
          * @brief Draws the active settings page and refreshes changed controls.
          * @param tft Initialized display instance.

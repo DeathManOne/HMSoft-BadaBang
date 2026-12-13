@@ -28,19 +28,11 @@ namespace settings = services::settings;
 namespace nvs = database::nvs;
 
 bool settings::getTouchCalibration(Calibration& calibration) {
-    return nvs::getTouchCalibrationNormal(
-        calibration.swapXY, calibration.invertX, calibration.invertY,
-        calibration.coeffXA, calibration.coeffXB, calibration.coeffXC,
-        calibration.coeffYA, calibration.coeffYB, calibration.coeffYC
-    );
+    return nvs::getTouchCalibrationNormal(calibration);
 }
 
 bool settings::setTouchCalibration(const Calibration& calibration) {
-    return nvs::setTouchCalibrationNormal(
-        calibration.swapXY, calibration.invertX, calibration.invertY,
-        calibration.coeffXA, calibration.coeffXB, calibration.coeffXC,
-        calibration.coeffYA, calibration.coeffYB, calibration.coeffYC
-    );
+    return nvs::setTouchCalibrationNormal(calibration);
 }
 
 settings::Bluetooth settings::bluetooth() {

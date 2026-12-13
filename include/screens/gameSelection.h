@@ -23,7 +23,7 @@
 
 #pragma once
 
-#include "services/gameplay.h"
+#include "services/gameMode.h"
 #include <string>
 
 namespace ST7796S { class MSP4021; }
@@ -36,7 +36,6 @@ namespace screens {
         unsigned previousPlayerSlot = 0;
         std::string previousPlayer;
         bool previousCanSelectPlayer = false;
-        bool previousCanChangeCount = false;
         bool previousCanAddPlayer = false;
         bool previousCanAddRound = false;
         services::gameplay::Mode previousMode = services::gameplay::Mode::FreeOrder;
@@ -56,7 +55,6 @@ namespace screens {
          * @param playerSlot One-based position currently being assigned in the turn order.
          * @param player Display label for the current player or guest selection.
          * @param canSelectPlayer Whether to show player selection arrows.
-         * @param canChangeCount Whether to show controls for changing the number of players.
          * @param canAddPlayer Whether another player fits in the configured game.
          * @param canAddRound Whether another round fits in the configured game.
          * @param weapon Selected catalogue label, or an empty string for no selection.
@@ -65,7 +63,7 @@ namespace screens {
          * @param mode Selected game mode.
          */
         void draw(ST7796S::MSP4021& tft, unsigned rounds, unsigned playerCount, unsigned playerSlot,
-                  const std::string& player, bool canSelectPlayer, bool canChangeCount,
+                  const std::string& player, bool canSelectPlayer,
                   bool canAddPlayer, bool canAddRound,
                   const std::string& weapon, bool canSelectWeapon, bool fullRedraw, services::gameplay::Mode mode);
         /**

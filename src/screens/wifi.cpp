@@ -22,6 +22,7 @@
  */
 
 #include "screens/wifi.h"
+#include "services/wifi.h"
 #include "screens/palette.h"
 #include "database/nvs.h"
 #include "screens/headerButton.h"
@@ -34,9 +35,16 @@ namespace {
     using screens::menuGrid::Cell;
     using screens::menuGrid::drawButton;
     using services::wifi::Status;
-    constexpr Cell NETWORK{24, 94, 432, 45};
-    constexpr Cell PASSWORD{24, 151, 432, 45};
     using screens::menuGrid::BOTTOM_ACTION;
+    constexpr Cell NETWORK{BOTTOM_ACTION.x, 94, BOTTOM_ACTION.width, 45};
+    constexpr Cell PASSWORD{NETWORK.x, 151, NETWORK.width, NETWORK.height};
+    constexpr Cell STATUS_AREA{BOTTOM_ACTION.x, 204, BOTTOM_ACTION.width, 35};
+
+    screens::Wifi::Action connectionAction(Status status) {
+        using Action = screens::Wifi::Action;
+        if (status == Status::Connecting) { return Action::None; }
+        return services::wifi::isConnected(status) ? Action::Disconnect : Action::Connect;
+    }
 
 }
 
@@ -61,8 +69,9 @@ void screens::Wifi::draw(ST7796S::MSP4021& tft, services::wifi::Status status) {
     headerButton::draw(tft, tile, "Back");
     drawButton(tft, NETWORK, tile, ssid.empty() ? "Network name" : ssid.c_str());
     drawButton(tft, PASSWORD, tile, password.empty() ? "Password" : "Password entered");
-    if (status != Status::Connecting) {
-        drawButton(tft, BOTTOM_ACTION, tile, services::wifi::isConnected(status) ? "Disconnect" : "Connect");
+    const auto action = connectionAction(status);
+    if (action != Action::None) {
+        drawButton(tft, BOTTOM_ACTION, tile, action == Action::Disconnect ? "Disconnect" : "Connect");
     }
     const char* message = error.c_str();
     if (error.empty()) {
@@ -74,7 +83,7 @@ void screens::Wifi::draw(ST7796S::MSP4021& tft, services::wifi::Status status) {
             case Status::Offline: message = "Wi-Fi disconnected"; break;
         }
     }
-    tft.textCenter(24, 204, 432, 35, message);
+    tft.textCenter(STATUS_AREA.x, STATUS_AREA.y, STATUS_AREA.width, STATUS_AREA.height, message);
 }
 
 screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, int y, Status status) {
@@ -82,22 +91,18 @@ screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, i
         if (!tft.KUpdate(x, y)) { return Action::None; }
         const std::string value = tft.KRead();
         tft.KSetText("");
-        if (field == Field::Network) {
-            if (value.size() <= database::nvs::WIFI_SSID_MAX_BYTES) {
-                if (ssid != value) { clearPassword(); }
-                ssid = value;
-            }
-            else {
-                error = "Network name must be at most " + std::to_string(database::nvs::WIFI_SSID_MAX_BYTES) + " bytes";
-            }
+        const bool editingNetwork = field == Field::Network;
+        const auto maxBytes = editingNetwork ? database::nvs::WIFI_SSID_MAX_BYTES
+                                             : database::nvs::WIFI_PASSWORD_MAX_BYTES;
+        if (value.size() > maxBytes) {
+            const char* label = editingNetwork ? "Network name" : "Password";
+            error = std::string(label) + " must be at most " + std::to_string(maxBytes) + " bytes";
+        } else if (editingNetwork) {
+            if (ssid != value) { clearPassword(); }
+            ssid = value;
         } else {
-            if (value.size() <= database::nvs::WIFI_PASSWORD_MAX_BYTES) {
-                password = value;
-                passwordEdited = true;
-            }
-            else {
-                error = "Password must be at most " + std::to_string(database::nvs::WIFI_PASSWORD_MAX_BYTES) + " bytes";
-            }
+            password = value;
+            passwordEdited = true;
         }
         field = Field::None;
         return Action::Redraw;
@@ -107,17 +112,14 @@ screens::Wifi::Action screens::Wifi::handleTouch(ST7796S::MSP4021& tft, int x, i
         return Action::Back;
     }
     if (BOTTOM_ACTION.contains(x, y)) {
-        if (status == Status::Connecting) { return Action::None; }
-        if (services::wifi::isConnected(status)) {
-            error.clear();
-            return Action::Disconnect;
-        }
-        if (ssid.empty()) {
+        const auto action = connectionAction(status);
+        if (action == Action::None) { return action; }
+        if (action == Action::Connect && ssid.empty()) {
             error = "Enter a network name";
             return Action::Redraw;
         }
         error.clear();
-        return Action::Connect;
+        return action;
     }
     if (NETWORK.contains(x, y)) { field = Field::Network; }
     else if (PASSWORD.contains(x, y)) { field = Field::Password; }

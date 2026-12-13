@@ -36,24 +36,39 @@
 #include <cstring>
 
 namespace {
-    constexpr int STATUS_X = 174;
-    constexpr int STATUS_WIDTH = 110;
-    constexpr int SUMMARY_Y = 298;
-    constexpr int SUMMARY_HEIGHT = 22;
+    constexpr screens::menuGrid::Cell STATUS_AREA{
+        174, screens::headerButton::Y, 110, screens::headerButton::HEIGHT
+    };
+    constexpr auto SUMMARY_AREA = screens::catalogLayout::ACTION_FOOTER;
+    constexpr int SUMMARY_GAP = 12;
+    constexpr int SUMMARY_COLUMN_WIDTH = (SUMMARY_AREA.width - SUMMARY_GAP) / 2;
 
     void drawSummaryLabel(ST7796S::MSP4021& tft, int x, int width, std::string label) {
         screens::catalogLayout::fitText(tft, label, width - 7);
-        if (!label.empty()) { tft.textCenter(x, SUMMARY_Y, width, SUMMARY_HEIGHT, label.c_str()); }
+        if (!label.empty()) { tft.textCenter(x, SUMMARY_AREA.y, width, SUMMARY_AREA.height, label.c_str()); }
+    }
+
+    constexpr int DURATION_ROW_HEIGHT = 34;
+    constexpr int DURATION_LABEL_X = screens::menuGrid::BOTTOM_ACTION.x;
+    constexpr int DURATION_LABEL_WIDTH = 275;
+    constexpr int DURATION_VALUE_X = DURATION_LABEL_X + DURATION_LABEL_WIDTH;
+    constexpr int DURATION_VALUE_WIDTH = screens::menuGrid::BOTTOM_ACTION.width - DURATION_LABEL_WIDTH;
+    constexpr int INTERVAL_Y = 134;
+    constexpr int DISTINCT_INTERVAL_Y = INTERVAL_Y + DURATION_ROW_HEIGHT;
+    constexpr int TOTAL_TIME_Y = DISTINCT_INTERVAL_Y + DURATION_ROW_HEIGHT;
+
+    bool durationChanged(bool available, unsigned long milliseconds,
+                         bool previousAvailable, unsigned long previousMilliseconds) {
+        return available != previousAvailable || (available && milliseconds != previousMilliseconds);
     }
 
     void drawDuration(ST7796S::MSP4021& tft, int y, uint16_t background,
                       bool available, unsigned long durationMs) {
-        char value[24] = "--";
-        if (available) {
-            utilities::duration::format(value, sizeof(value), durationMs);
-        }
-        tft.rectFill(299, y, 157, 34, background);
-        tft.textCenterRight(299, y, 157, 34, value);
+        char text[24];
+        const char* value = utilities::duration::formatIfAvailable(text, sizeof(text), durationMs, available);
+        const screens::menuGrid::Cell area{DURATION_VALUE_X, y, DURATION_VALUE_WIDTH, DURATION_ROW_HEIGHT};
+        tft.rectFill(area.x, area.y, area.width, area.height, background);
+        tft.textCenterRight(area.x, area.y, area.width, area.height, value);
     }
 }
 
@@ -84,22 +99,24 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
-        tft.textCenterLeft(24, 168, 275, 34, "Distinct-target interval");
-        tft.textCenterLeft(24, 202, 275, 34, "Total time");
+        tft.textCenterLeft(DURATION_LABEL_X, DISTINCT_INTERVAL_Y, DURATION_LABEL_WIDTH,
+                           DURATION_ROW_HEIGHT, "Distinct-target interval");
+        tft.textCenterLeft(DURATION_LABEL_X, TOTAL_TIME_Y, DURATION_LABEL_WIDTH, DURATION_ROW_HEIGHT, "Total time");
     }
     if (fullRedraw || gameDisplay.intervalsTruncated != previousState.intervalsTruncated ||
         gameDisplay.bleDataLost != previousState.bleDataLost) {
-        tft.rectFill(24, 134, 275, 34, background);
+        tft.rectFill(DURATION_LABEL_X, INTERVAL_Y, DURATION_LABEL_WIDTH, DURATION_ROW_HEIGHT, background);
         const char* label = gameDisplay.bleDataLost ? "Latest interval (BLE interrupted)"
             : gameDisplay.intervalsTruncated ? "Latest interval (history limited)" : "Latest interval";
-        tft.textCenterLeft(24, 134, 275, 34, label);
+        tft.textCenterLeft(DURATION_LABEL_X, INTERVAL_Y, DURATION_LABEL_WIDTH, DURATION_ROW_HEIGHT, label);
     }
     const bool showResults = gameDisplay.gameComplete() && touchReady && !running;
     if (fullRedraw || showResults != previousShowResults ||
         (!showResults && (connected != previousConnected || targetSignal != previousTargetSignal))) {
-        tft.rectFill(STATUS_X, headerButton::Y, STATUS_WIDTH, headerButton::HEIGHT, showResults ? accent : background);
+        tft.rectFill(STATUS_AREA.x, STATUS_AREA.y, STATUS_AREA.width, STATUS_AREA.height,
+                     showResults ? accent : background);
         const char* status = !connected ? "No BLE link" : targetSignal ? "Hit received" : "Awaiting hit";
-        tft.textCenter(STATUS_X, headerButton::Y, STATUS_WIDTH, headerButton::HEIGHT,
+        tft.textCenter(STATUS_AREA.x, STATUS_AREA.y, STATUS_AREA.width, STATUS_AREA.height,
                        showResults ? "Results" : status);
     }
     if (fullRedraw || running != previousRunning) {
@@ -111,27 +128,27 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     const unsigned changedTargets =
         (gameDisplay.touchedMask ^ previousState.touchedMask) | (nextTarget ^ previousNextTarget);
     for (int target = 0; target < COUNT_TARGET; ++target) {
-        const unsigned bit = utilities::targetMask::bitForTarget(target + 1);
+        const int targetNumber = target + 1;
+        const unsigned bit = utilities::targetMask::bitForTarget(targetNumber);
         if (!fullRedraw && (changedTargets & bit) == 0) { continue; }
         const bool touched = (gameDisplay.touchedMask & bit) != 0;
-        const char label[] = {static_cast<char>('1' + target), '\0'};
+        const char label[] = {static_cast<char>('0' + targetNumber), '\0'};
         const uint16_t color = touched ? accent : (nextTarget & bit) ? tft.rgb(42, 84, 150) : tile;
         menuGrid::drawButton(tft, menuGrid::targetCell(target, 62), color, label);
     }
 
-    if (fullRedraw || gameDisplay.hasInterval != previousState.hasInterval ||
-        (gameDisplay.hasInterval && gameDisplay.intervalMs != previousState.intervalMs)) {
-        drawDuration(tft, 134, background, gameDisplay.hasInterval, gameDisplay.intervalMs);
+    if (fullRedraw || durationChanged(gameDisplay.hasInterval, gameDisplay.intervalMs,
+                                      previousState.hasInterval, previousState.intervalMs)) {
+        drawDuration(tft, INTERVAL_Y, background, gameDisplay.hasInterval, gameDisplay.intervalMs);
     }
-    if (fullRedraw || gameDisplay.hasDistinctInterval != previousState.hasDistinctInterval ||
-        (gameDisplay.hasDistinctInterval && gameDisplay.distinctMs != previousState.distinctMs)) {
-        drawDuration(tft, 168, background, gameDisplay.hasDistinctInterval, gameDisplay.distinctMs);
+    if (fullRedraw || durationChanged(gameDisplay.hasDistinctInterval, gameDisplay.distinctMs,
+                                      previousState.hasDistinctInterval, previousState.distinctMs)) {
+        drawDuration(tft, DISTINCT_INTERVAL_Y, background, gameDisplay.hasDistinctInterval, gameDisplay.distinctMs);
     }
     const bool totalAvailable = running || gameDisplay.complete;
     const unsigned long totalMs = running ? liveElapsedMs : gameDisplay.totalMs;
-    if (fullRedraw || totalAvailable != previousTotalAvailable ||
-        (totalAvailable && totalMs != previousTotalMs)) {
-        drawDuration(tft, 202, background, totalAvailable, totalMs);
+    if (fullRedraw || durationChanged(totalAvailable, totalMs, previousTotalAvailable, previousTotalMs)) {
+        drawDuration(tft, TOTAL_TIME_Y, background, totalAvailable, totalMs);
     }
 
     const char* button = "Start";
@@ -150,21 +167,14 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     if (fullRedraw || gameDisplay.playerName != previousState.playerName ||
         gameDisplay.weaponName != previousState.weaponName ||
         gameDisplay.player != previousState.player || gameDisplay.playerCount != previousState.playerCount) {
-        tft.rectFill(24, SUMMARY_Y, 432, SUMMARY_HEIGHT, background);
-        std::string player = gameDisplay.playerName;
-        if (gameDisplay.playerCount > 1 && !player.empty()) {
-            char position[36];
-            std::snprintf(position, sizeof(position), "Player %u/%u: ",
-                          gameDisplay.player, gameDisplay.playerCount);
-            player.insert(0, position);
-        }
-        if (gameDisplay.weaponName.empty()) {
-            drawSummaryLabel(tft, 24, 432, player);
-        } else if (player.empty()) {
-            drawSummaryLabel(tft, 24, 432, "Weapon: " + gameDisplay.weaponName);
+        tft.rectFill(SUMMARY_AREA.x, SUMMARY_AREA.y, SUMMARY_AREA.width, SUMMARY_AREA.height, background);
+        const auto player = catalogLayout::playerLabel(gameDisplay.playerName, gameDisplay.player, gameDisplay.playerCount);
+        const auto weapon = catalogLayout::weaponLabel(gameDisplay.weaponName);
+        if (weapon.empty() || player.empty()) {
+            drawSummaryLabel(tft, SUMMARY_AREA.x, SUMMARY_AREA.width, weapon.empty() ? player : weapon);
         } else {
-            drawSummaryLabel(tft, 24, 210, player);
-            drawSummaryLabel(tft, 246, 210, "Weapon: " + gameDisplay.weaponName);
+            drawSummaryLabel(tft, SUMMARY_AREA.x, SUMMARY_COLUMN_WIDTH, player);
+            drawSummaryLabel(tft, SUMMARY_AREA.x + SUMMARY_COLUMN_WIDTH + SUMMARY_GAP, SUMMARY_COLUMN_WIDTH, weapon);
         }
     }
 
@@ -184,10 +194,9 @@ bool screens::Main::handleHomeTouch(int x, int y) const {
 }
 
 bool screens::Main::handleResultsTouch(int x, int y) const {
-    return x >= STATUS_X && x < STATUS_X + STATUS_WIDTH &&
-           y >= headerButton::Y && y < headerButton::Y + headerButton::HEIGHT;
+    return previousShowResults && STATUS_AREA.contains(x, y);
 }
 
 bool screens::Main::handleTouch(int x, int y) const {
-    return menuGrid::BOTTOM_ACTION.contains(x, y);
+    return previousActionEnabled && menuGrid::BOTTOM_ACTION.contains(x, y);
 }

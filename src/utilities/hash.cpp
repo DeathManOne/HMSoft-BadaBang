@@ -21,24 +21,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <cctype>
 #include <cstring>
 
 #include "utilities/hash.h"
+#include "utilities/text.h"
 
 namespace hash = utilities::hash;
 
 namespace {
-    constexpr char HEX_CHARACTERS[] = "0123456789abcdef";
-
     bool _digestToText(const uint8_t* const digest, char* const output, const size_t size) {
         if (digest == nullptr || output == nullptr || size < hash::SHA256_TEXT_SIZE) { return false; }
 
         for (size_t digestIndex = 0; digestIndex < hash::SHA256_DIGEST_SIZE; ++digestIndex) {
             const uint8_t value = digest[digestIndex];
 
-            output[digestIndex * 2]     = HEX_CHARACTERS[static_cast<size_t>(value >> 4)];
-            output[digestIndex * 2 + 1] = HEX_CHARACTERS[static_cast<size_t>(value & 0x0FU)];
+            output[digestIndex * 2]     = utilities::text::hexDigit(value >> 4);
+            output[digestIndex * 2 + 1] = utilities::text::hexDigit(value & 0x0FU);
         }
 
         output[hash::SHA256_HEX_LENGTH] = '\0';
@@ -50,22 +48,23 @@ bool hash::isSha256Text(const char* const value) {
     if (value == nullptr || std::strlen(value) != SHA256_HEX_LENGTH) { return false; }
 
     for (size_t characterIndex = 0; characterIndex < SHA256_HEX_LENGTH; ++characterIndex) {
-        const unsigned char character = static_cast<unsigned char>(value[characterIndex]);
-        if (!std::isxdigit(character))
-            { return false; }
+        if (utilities::text::hexDigitValue(value[characterIndex]) < 0) { return false; }
     }
     return true;
 }
 
 bool hash::normalizeSha256Text(const char* const input, char* const output, const size_t size) {
     if (output == nullptr || size == 0) { return false; }
-    output[0] = '\0';
 
-    if (!isSha256Text(input) || size < SHA256_TEXT_SIZE)
-        { return false; }
+    if (size < SHA256_TEXT_SIZE || !isSha256Text(input)) {
+        output[0] = '\0';
+        return false;
+    }
 
-    for (size_t characterIndex = 0; characterIndex < SHA256_HEX_LENGTH; ++characterIndex)
-        { output[characterIndex] = static_cast<char>(std::tolower(static_cast<unsigned char>(input[characterIndex]))); }
+    for (size_t characterIndex = 0; characterIndex < SHA256_HEX_LENGTH; ++characterIndex) {
+        const int digit = utilities::text::hexDigitValue(input[characterIndex]);
+        output[characterIndex] = utilities::text::hexDigit(static_cast<unsigned>(digit));
+    }
 
     output[SHA256_HEX_LENGTH] = '\0';
     return true;
@@ -105,12 +104,7 @@ bool hash::Sha256::finish(char* const output, const size_t size) {
     const bool success = mbedtls_sha256_finish_ret(&_context, digest) == 0;
 
     _active = false;
-    if (!success) {
-        output[0] = '\0';
-        return false;
-    }
-
-    const bool result = _digestToText(digest, output, size);
+    const bool result = success && _digestToText(digest, output, size);
     std::memset(digest, 0, sizeof(digest));
     return result;
 }

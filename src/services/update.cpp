@@ -31,6 +31,9 @@
 #include <WiFiClientSecure.h>
 #include <cstring>
 #include <esp_ota_ops.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 namespace {
     namespace update = services::update;
@@ -53,14 +56,34 @@ namespace {
         virtual std::size_t write(const uint8_t* bytes, std::size_t count) override = 0;
     };
 
+    bool matchesByteCount(int reported, std::size_t count) {
+        return reported >= 0 && static_cast<std::size_t>(reported) == count;
+    }
+
+    bool matchesContentLength(int announced, std::size_t count) {
+        return announced < 0 || matchesByteCount(announced, count);
+    }
+
     class ManifestBody final : public DownloadBody {
         std::size_t length = 0;
-
-    public:
+        bool rejected = false;
         char data[1024] = {};
 
+    public:
+        std::size_t capacity() const { return sizeof(data) - 1; }
+        const char* text() const { return data; }
+
+        bool complete(int received, int expected) const {
+            return !rejected && length != 0 && matchesByteCount(received, length) &&
+                   matchesContentLength(expected, length);
+        }
+
         std::size_t write(const uint8_t* bytes, std::size_t count) override {
-            if (count >= sizeof(data) - length || std::memchr(bytes, 0, count)) { return 0; }
+            if (rejected) { return 0; }
+            if (count > capacity() - length || std::memchr(bytes, 0, count)) {
+                rejected = true;
+                return 0;
+            }
             std::memcpy(data + length, bytes, count);
             length += count;
             data[length] = '\0';
@@ -94,25 +117,24 @@ namespace {
 
         ManifestBody body;
         const int expectedLength = http.getSize();
-        if (expectedLength >= static_cast<int>(sizeof(body.data))) {
+        if (expectedLength > static_cast<int>(body.capacity())) {
             return failure(Status::InvalidManifest);
         }
         const int receivedLength = http.writeToStream(&body);
-        if (receivedLength <= 0 || (expectedLength >= 0 && receivedLength != expectedLength)) {
+        if (!body.complete(receivedLength, expectedLength)) {
             return failure(Status::InvalidManifest);
         }
 
-        const utilities::json::Reader manifest(body.data);
+        const utilities::json::Reader manifest(body.text());
         Snapshot result;
-        char expectedHash[hash::SHA256_TEXT_SIZE];
         uint64_t size = 0;
         version::Comparison comparison;
         if (!manifest.valid() ||
             !manifest.string("version", result.version, sizeof(result.version)) ||
             !version::compare(result.version, PROJECT_VERSION, comparison) ||
             !manifest.unsignedInteger("size", size) || size == 0 || size > UINT32_MAX ||
-            !manifest.string("sha256", expectedHash, sizeof(expectedHash)) ||
-            !hash::normalizeSha256Text(expectedHash, result.sha256, sizeof(result.sha256))) {
+            !manifest.string("sha256", result.sha256, sizeof(result.sha256)) ||
+            !hash::normalizeSha256Text(result.sha256, result.sha256, sizeof(result.sha256))) {
             return failure(Status::InvalidManifest);
         }
         result.size = static_cast<uint32_t>(size);
@@ -165,7 +187,9 @@ namespace {
         Status verify(int downloadResult) {
             if (error != Status::Installing) { return error; }
             if (downloadResult < 0) { return Status::FirmwareUnavailable; }
-            if (received != transfer.size) { return Status::SizeMismatch; }
+            if (received != transfer.size || !matchesByteCount(downloadResult, received)) {
+                return Status::SizeMismatch;
+            }
             char actualHash[hash::SHA256_TEXT_SIZE];
             if (!digest.finish(actualHash, sizeof(actualHash)) || std::strcmp(actualHash, transfer.sha256) != 0) {
                 return Status::HashMismatch;
@@ -183,7 +207,7 @@ namespace {
         HTTPClient http;
         if (!openGet(http, client, DL_FIRMWARE)) { return Status::FirmwareUnavailable; }
         const int announcedSize = http.getSize();
-        if (announcedSize >= 0 && static_cast<uint32_t>(announcedSize) != candidate.size) {
+        if (!matchesContentLength(announcedSize, candidate.size)) {
             return Status::SizeMismatch;
         }
 
@@ -211,7 +235,7 @@ namespace {
         publish(failure(result));
         if (result == Status::Restarting) {
             vTaskDelay(pdMS_TO_TICKS(1200));
-            ESP.restart();
+            esp_restart();
         }
         vTaskDelete(nullptr);
     }

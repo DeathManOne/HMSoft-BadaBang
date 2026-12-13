@@ -27,24 +27,33 @@
 #include "screens/menuGrid.h"
 
 #include <MSP4021.h>
+#include <cstdio>
 #include <fonts/DejaVuSans_16.h>
 
 namespace {
     using namespace screens::menuGrid;
 
     constexpr Cell PREVIOUS{TOP_LEFT.x, 272, TOP_LEFT.width, 36};
-    constexpr Cell NEXT{TOP_RIGHT.x, 272, TOP_RIGHT.width, 36};
+    constexpr Cell NEXT{TOP_RIGHT.x, PREVIOUS.y, TOP_RIGHT.width, PREVIOUS.height};
+    constexpr Cell STATUS_AREA{TOP_RIGHT.x, 66, TOP_RIGHT.width, 26};
 
+    void drawAutoConnectButton(ST7796S::MSP4021& tft, const Cell& cell, const char* connection,
+                               bool enabled, bool saveFailed = false) {
+        char label[32];
+        std::snprintf(label, sizeof(label), "Auto %s: %s", connection, enabled ? "ON" : "OFF");
+        const auto color = enabled ? screens::palette::accent(tft) : screens::palette::tile(tft);
+        drawButton(tft, cell, color, saveFailed ? "NVS save failed" : label);
+    }
 }
 
 void screens::Settings::setCalibrationStatus(const char* label) {
     calibrationLabel = label;
-    statusDirty = true;
+    calibrationLabelDirty = true;
 }
 
 void screens::Settings::setSdStatus(const char* label) {
     sdLabel = label;
-    statusDirty = true;
+    sdLabelDirty = true;
 }
 
 void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveFailed, bool sdMounted,
@@ -65,20 +74,21 @@ void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveF
     tft.setFont(ST7796S::DejaVuSans_16);
     if (fullRedraw) {
 #ifdef PROJECT_VERSION
-        tft.textCenterLeft(TOP_LEFT.x, 66, TOP_LEFT.width, 26, "Firmware " PROJECT_VERSION);
+        tft.textCenterLeft(TOP_LEFT.x, STATUS_AREA.y, TOP_LEFT.width, STATUS_AREA.height,
+                           "Firmware " PROJECT_VERSION);
 #endif
         headerButton::draw(tft, tile, "Home");
     }
     if (updatesPage) {
         if (pageChanged) {
-            tft.rectFill(TOP_LEFT.x, TOP_LEFT.y, 432, 154, background);
             drawButton(tft, TOP_LEFT, tile, "Firmware update");
             drawButton(tft, TOP_RIGHT, tile, "Wi-Fi");
         }
-        if (pageChanged || updateDirty) {
-            drawButton(tft, BOTTOM_LEFT, autoWifi ? accent : tile, autoWifi ? "Auto Wi-Fi: ON" : "Auto Wi-Fi: OFF");
-            if (updateAvailable) { drawButton(tft, BOTTOM_RIGHT, accent, "Install update"); }
-            else { tft.rectFill(BOTTOM_RIGHT.x, BOTTOM_RIGHT.y, BOTTOM_RIGHT.width, BOTTOM_RIGHT.height, background); }
+        if (pageChanged || autoWifi != previousAutoWifi) {
+            drawAutoConnectButton(tft, BOTTOM_LEFT, "Wi-Fi", autoWifi);
+        }
+        if (pageChanged || updateAvailable != previousUpdateAvailable) {
+            drawOptionalButton(tft, BOTTOM_RIGHT, accent, updateAvailable ? "Install update" : nullptr);
         }
     } else if (managementPage) {
         if (pageChanged) {
@@ -90,50 +100,61 @@ void screens::Settings::draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveF
         }
     } else {
         if (pageChanged || autoConnect != previousAutoConnect || saveFailed != previousSaveFailed) {
-            const char* label = saveFailed ? "NVS save failed" : autoConnect ? "Auto BLE: ON" : "Auto BLE: OFF";
-            drawButton(tft, TOP_LEFT, autoConnect ? accent : tile, label);
+            drawAutoConnectButton(tft, TOP_LEFT, "BLE", autoConnect, saveFailed);
         }
-        if (pageChanged || statusDirty) {
+        if (pageChanged || calibrationLabelDirty) {
             drawButton(tft, TOP_RIGHT, tile, calibrationLabel);
+            calibrationLabelDirty = false;
+        }
+        if (pageChanged || sdLabelDirty) {
             drawButton(tft, BOTTOM_LEFT, tile, sdLabel);
-            statusDirty = false;
+            sdLabelDirty = false;
         }
         if (pageChanged) { drawButton(tft, BOTTOM_RIGHT, tile, "Test targets"); }
     }
-    if (pageChanged || (updatesPage && updateDirty) || (!managementPage && sdMounted != previousSdMounted)) {
-        tft.rectFill(TOP_RIGHT.x, 66, TOP_RIGHT.width, 26, background);
+    const bool pageMessageChanged = (updatesPage || managementPage) && statusMessageDirty;
+    const bool cardStatusChanged = !updatesPage && sdMounted != previousSdMounted;
+    if (pageChanged || pageMessageChanged || cardStatusChanged) {
+        tft.rectFill(STATUS_AREA.x, STATUS_AREA.y, STATUS_AREA.width, STATUS_AREA.height, background);
         const char* status = sdMounted ? "SD card mounted" : "SD card unavailable";
         if (updatesPage) { status = dataStatus ? dataStatus : updateStatus; }
-        else if (managementPage) { status = dataStatus ? dataStatus : archiveUsage.c_str(); }
+        else if (managementPage) {
+            if (dataStatus) { status = dataStatus; }
+            else if (sdMounted) { status = archiveUsage.c_str(); }
+        }
         if (status) {
             const bool successful = managementPage ? dataStatus != nullptr || sdMounted : sdMounted;
             tft.setTextColor(updatesPage ? text : successful ? tft.rgb(102, 221, 175) : tft.rgb(245, 181, 107));
-            tft.textCenterRight(TOP_RIGHT.x, 66, TOP_RIGHT.width, 26, status);
+            tft.textCenterRight(STATUS_AREA.x, STATUS_AREA.y, STATUS_AREA.width, STATUS_AREA.height, status);
             tft.setTextColor(text);
         }
     }
     if (pageChanged) {
         const uint16_t muted = tft.rgb(141, 153, 167);
-        tft.setTextColor(page == Page::Device ? muted : text);
-        drawButton(tft, PREVIOUS, page == Page::Device ? background : tile, "Previous");
-        tft.setTextColor(updatesPage ? muted : text);
-        drawButton(tft, NEXT, updatesPage ? background : tile, "Next");
+        const auto drawNavigationButton = [&](const Cell& cell, const char* label, bool available) {
+            tft.setTextColor(available ? text : muted);
+            drawButton(tft, cell, available ? tile : background, label);
+        };
+        drawNavigationButton(PREVIOUS, "Previous", hasPreviousPage());
+        drawNavigationButton(NEXT, "Next", hasNextPage());
         tft.setTextColor(text);
     }
     previousAutoConnect = autoConnect;
     previousSaveFailed = saveFailed;
     previousSdMounted = sdMounted;
+    previousAutoWifi = autoWifi;
+    previousUpdateAvailable = updateAvailable;
     previousPage = page;
-    updateDirty = false;
+    statusMessageDirty = false;
 }
 
 screens::Settings::Action screens::Settings::handleTouch(int x, int y) {
     if (headerButton::contains(x, y)) { return Action::Home; }
-    if (page != Page::Device && PREVIOUS.contains(x, y)) {
+    if (hasPreviousPage() && PREVIOUS.contains(x, y)) {
         page = page == Page::Updates ? Page::Data : Page::Device;
         return Action::PageChanged;
     }
-    if (page != Page::Updates && NEXT.contains(x, y)) {
+    if (hasNextPage() && NEXT.contains(x, y)) {
         page = page == Page::Device ? Page::Data : Page::Updates;
         return Action::PageChanged;
     }

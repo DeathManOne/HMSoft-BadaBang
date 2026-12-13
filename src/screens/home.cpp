@@ -32,6 +32,11 @@
 namespace {
     using namespace screens::menuGrid;
 
+    screens::Home::Action bluetoothAction(bool connected, bool autoConnectPending) {
+        using Action = screens::Home::Action;
+        if (connected) { return Action::Disconnect; }
+        return autoConnectPending ? Action::None : Action::Connect;
+    }
 }
 
 void screens::Home::draw(ST7796S::MSP4021& tft, bool connected, bool touchReady, bool autoConnectPending,
@@ -59,7 +64,9 @@ void screens::Home::draw(ST7796S::MSP4021& tft, bool connected, bool touchReady,
     }
     if (fullRedraw || touchReady != previousTouchReady || connected != previousConnected ||
         autoConnectPending != previousAutoConnectPending) {
-        const char* label = connected ? "Disconnect Bluetooth" : autoConnectPending ? "Connecting..." : "Connect Bluetooth";
+        const auto action = bluetoothAction(connected, autoConnectPending);
+        const char* label = action == Action::Disconnect ? "Disconnect Bluetooth"
+            : action == Action::Connect ? "Connect Bluetooth" : "Connecting...";
         drawButton(tft, BOTTOM_RIGHT, tile, label);
     }
     if (fullRedraw || connected != previousConnected || targetSignal != previousTargetSignal) {
@@ -74,7 +81,7 @@ void screens::Home::draw(ST7796S::MSP4021& tft, bool connected, bool touchReady,
     previousTargetSignal = targetSignal;
 }
 
-screens::Home::Action screens::Home::handleTouch(int x, int y, bool connected) const {
+screens::Home::Action screens::Home::handleTouch(int x, int y, bool connected, bool autoConnectPending) const {
     if (headerButton::contains(x, y)) {
         return Action::Settings;
     }
@@ -82,7 +89,7 @@ screens::Home::Action screens::Home::handleTouch(int x, int y, bool connected) c
     if (TOP_RIGHT.contains(x, y)) { return Action::Weapons; }
     if (BOTTOM_LEFT.contains(x, y)) { return Action::Play; }
     if (BOTTOM_RIGHT.contains(x, y)) {
-        return connected ? Action::Disconnect : Action::Connect;
+        return bluetoothAction(connected, autoConnectPending);
     }
     return Action::None;
 }

@@ -22,6 +22,7 @@
  */
 
 #include <Preferences.h>
+#include <WString.h>
 #include "database/nvs.h"
 #include "utilities/text.h"
 
@@ -36,37 +37,27 @@ namespace {
     constexpr const char* KEY_BT_AUTO_CONNECT = "bt_auto";
     constexpr const char* KEY_BT_PEER = "bt_peer";
 
-    struct TouchCalibration {
-        bool swapXY  = false;
-        bool invertX = false;
-        bool invertY = false;
-        float cxa    = 0.0f;
-        float cxb    = 0.0f;
-        float cxc    = 0.0f;
-        float cya    = 0.0f;
-        float cyb    = 0.0f;
-        float cyc    = 0.0f;
+    using nvs::TouchCalibration;
+
+    template <typename Value>
+    struct CalibrationField {
+        const char* key;
+        Value TouchCalibration::* member;
     };
 
-    struct TouchCalibrationKeys {
-        const char* valid;
-        const char* swapXY;
-        const char* invertX;
-        const char* invertY;
-        const char* cxa;
-        const char* cxb;
-        const char* cxc;
-        const char* cya;
-        const char* cyb;
-        const char* cyc;
+    constexpr char TOUCH_VALID_KEY[] = "tn_ok";
+    constexpr CalibrationField<bool> TOUCH_FLAGS[] = {
+        {"tn_sxy", &TouchCalibration::swapXY},
+        {"tn_ix", &TouchCalibration::invertX},
+        {"tn_iy", &TouchCalibration::invertY}
     };
-
-    // TOUCHSCREEN NORMAL
-    constexpr TouchCalibrationKeys TOUCH_NORMAL_KEYS {
-        "tn_ok",
-        "tn_sxy", "tn_ix",  "tn_iy",
-        "tn_cxa", "tn_cxb", "tn_cxc",
-        "tn_cya", "tn_cyb", "tn_cyc"
+    constexpr CalibrationField<float> TOUCH_COEFFICIENTS[] = {
+        {"tn_cxa", &TouchCalibration::coeffXA},
+        {"tn_cxb", &TouchCalibration::coeffXB},
+        {"tn_cxc", &TouchCalibration::coeffXC},
+        {"tn_cya", &TouchCalibration::coeffYA},
+        {"tn_cyb", &TouchCalibration::coeffYB},
+        {"tn_cyc", &TouchCalibration::coeffYC}
     };
 
     // WIFI
@@ -85,44 +76,38 @@ namespace {
     constexpr const char* DEFAULT_WIFI_PASSWORD = "";
     constexpr uint8_t DEFAULT_WIFI_BOOT_MODE    = 0;
 
-    bool _getTouchCalibration(const TouchCalibrationKeys& keys, TouchCalibration& calibration) {
-        if (!_ready && !nvs::begin())           { return false; }
-        if (!_prefs.getBool(keys.valid, false)) { return false; }
+    bool _getTouchCalibration(TouchCalibration& calibration) {
+        if (!_ready && !nvs::begin()) { return false; }
+        if (!_prefs.getBool(TOUCH_VALID_KEY, false)) { return false; }
 
-        TouchCalibration stored {};
-        stored.swapXY  = _prefs.getBool(keys.swapXY,  false);
-        stored.invertX = _prefs.getBool(keys.invertX, false);
-        stored.invertY = _prefs.getBool(keys.invertY, false);
-        stored.cxa     = _prefs.getFloat(keys.cxa, 0.0f);
-        stored.cxb     = _prefs.getFloat(keys.cxb, 0.0f);
-        stored.cxc     = _prefs.getFloat(keys.cxc, 0.0f);
-        stored.cya     = _prefs.getFloat(keys.cya, 0.0f);
-        stored.cyb     = _prefs.getFloat(keys.cyb, 0.0f);
-        stored.cyc     = _prefs.getFloat(keys.cyc, 0.0f);
+        TouchCalibration stored{};
+        for (const auto& field : TOUCH_FLAGS) {
+            stored.*field.member = _prefs.getBool(field.key, false);
+        }
+        for (const auto& field : TOUCH_COEFFICIENTS) {
+            stored.*field.member = _prefs.getFloat(field.key, 0.0f);
+        }
 
         calibration = stored;
         return true;
     }
 
-    bool _setTouchCalibration(const TouchCalibrationKeys& keys, const TouchCalibration& calibration) {
-        if (!_ready && !nvs::begin()) { return false;}
+    bool _setTouchCalibration(const TouchCalibration& calibration) {
+        if (!_ready && !nvs::begin()) { return false; }
 
         bool success = true;
-        success = _prefs.putBool(keys.swapXY,  calibration.swapXY)  > 0U && success;
-        success = _prefs.putBool(keys.invertX, calibration.invertX) > 0U && success;
-        success = _prefs.putBool(keys.invertY, calibration.invertY) > 0U && success;
-        success = _prefs.putFloat(keys.cxa, calibration.cxa) > 0U && success;
-        success = _prefs.putFloat(keys.cxb, calibration.cxb) > 0U && success;
-        success = _prefs.putFloat(keys.cxc, calibration.cxc) > 0U && success;
-        success = _prefs.putFloat(keys.cya, calibration.cya) > 0U && success;
-        success = _prefs.putFloat(keys.cyb, calibration.cyb) > 0U && success;
-        success = _prefs.putFloat(keys.cyc, calibration.cyc) > 0U && success;
+        for (const auto& field : TOUCH_FLAGS) {
+            success = _prefs.putBool(field.key, calibration.*field.member) > 0U && success;
+        }
+        for (const auto& field : TOUCH_COEFFICIENTS) {
+            success = _prefs.putFloat(field.key, calibration.*field.member) > 0U && success;
+        }
 
         if (!success) {
-            _prefs.remove(keys.valid);
+            _prefs.remove(TOUCH_VALID_KEY);
             return false;
         }
-        return _prefs.putBool(keys.valid, true) > 0U;
+        return _prefs.putBool(TOUCH_VALID_KEY, true) > 0U;
     }
 
 }
@@ -152,44 +137,12 @@ bool nvs::setBluetoothPeer(const char* address) {
     return address != nullptr && begin() && _prefs.putString(KEY_BT_PEER, address) > 0U;
 }
 
-bool nvs::getTouchCalibrationNormal(
-    bool& swapXY,  bool& invertX, bool& invertY,
-    float& cxa,    float& cxb,    float& cxc,
-    float& cya,    float& cyb,    float& cyc
-) {
-    TouchCalibration calibration {};
-    if (!_getTouchCalibration(TOUCH_NORMAL_KEYS, calibration)) { return false; }
-
-    swapXY  = calibration.swapXY;
-    invertX = calibration.invertX;
-    invertY = calibration.invertY;
-    cxa     = calibration.cxa;
-    cxb     = calibration.cxb;
-    cxc     = calibration.cxc;
-    cya     = calibration.cya;
-    cyb     = calibration.cyb;
-    cyc     = calibration.cyc;
-
-    return true;
+bool nvs::getTouchCalibrationNormal(TouchCalibration& calibration) {
+    return _getTouchCalibration(calibration);
 }
 
-bool nvs::setTouchCalibrationNormal(
-    const bool swapXY, const bool invertX, const bool invertY,
-    const float cxa,   const float cxb,    const float cxc,
-    const float cya,   const float cyb,    const float cyc
-) {
-    TouchCalibration calibration {};
-    calibration.swapXY  = swapXY;
-    calibration.invertX = invertX;
-    calibration.invertY = invertY;
-    calibration.cxa     = cxa;
-    calibration.cxb     = cxb;
-    calibration.cxc     = cxc;
-    calibration.cya     = cya;
-    calibration.cyb     = cyb;
-    calibration.cyc     = cyc;
-
-    return _setTouchCalibration(TOUCH_NORMAL_KEYS, calibration);
+bool nvs::setTouchCalibrationNormal(const TouchCalibration& calibration) {
+    return _setTouchCalibration(calibration);
 }
 
 bool nvs::getWifiSSID(char* buffer, size_t size) {

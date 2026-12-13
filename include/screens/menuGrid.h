@@ -52,6 +52,8 @@ namespace screens::menuGrid {
     constexpr Cell BOTTOM_LEFT{24, 190, 208, 66};   ///< Lower-left button bounds.
     constexpr Cell BOTTOM_RIGHT{248, 190, 208, 66}; ///< Lower-right button bounds.
     constexpr Cell BOTTOM_ACTION{24, 246, 432, 50};
+    constexpr Cell BOTTOM_ACTION_LEFT{TOP_LEFT.x, BOTTOM_ACTION.y, TOP_LEFT.width, BOTTOM_ACTION.height};
+    constexpr Cell BOTTOM_ACTION_RIGHT{TOP_RIGHT.x, BOTTOM_ACTION.y, TOP_RIGHT.width, BOTTOM_ACTION.height};
 
     constexpr int TARGET_WIDTH = 102;
     constexpr int TARGET_GAP = 8;
@@ -61,5 +63,6 @@ namespace screens::menuGrid {
     }
 
     void drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
+    void drawOptionalButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
     void drawTitle(ST7796S::MSP4021& tft, const char* title);
 }

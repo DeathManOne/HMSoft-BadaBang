@@ -26,6 +26,7 @@
 #include "utilities/text.h"
 
 #include <WiFi.h>
+#include <esp32-hal.h>
 
 namespace {
     namespace nvs = database::nvs;
@@ -39,17 +40,19 @@ namespace {
     nvs::WifiCredentials pendingCredentials;
     bool saveOnConnect = false;
 
-    void clearPendingCredentials() {
+    void finishConnection(Status outcome) {
         pendingCredentials = {};
         saveOnConnect = false;
+        status = outcome;
     }
 
-    void startConnection(const nvs::WifiCredentials& credentials) {
+    void startConnection(const nvs::WifiCredentials& credentials, bool persistOnSuccess) {
         WiFi.persistent(false);
         WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(false);
         WiFi.disconnect();
         WiFi.begin(credentials.ssid, credentials.password[0] ? credentials.password : nullptr);
+        saveOnConnect = persistOnSuccess;
         startedAt = millis();
         status = Status::Connecting;
     }
@@ -73,16 +76,18 @@ bool services::wifi::setAutoConnect(bool enabled) {
 }
 
 void services::wifi::connect(const char* ssid, const char* password) {
+    if (password == nullptr) {
+        if (ssid && ssid[0] && connectSaved(ssid)) { return; }
+        password = "";
+    }
     pendingCredentials = {};
     if (!text::copy(pendingCredentials.ssid, sizeof(pendingCredentials.ssid), ssid) ||
         !pendingCredentials.ssid[0] ||
         !text::copy(pendingCredentials.password, sizeof(pendingCredentials.password), password)) {
-        clearPendingCredentials();
-        status = Status::Failed;
+        finishConnection(Status::Failed);
         return;
     }
-    saveOnConnect = true;
-    startConnection(pendingCredentials);
+    startConnection(pendingCredentials, true);
 }
 
 std::string services::wifi::savedNetwork() {
@@ -95,28 +100,30 @@ bool services::wifi::connectSaved(const char* expectedNetwork) {
     nvs::WifiCredentials credentials;
     if (!nvs::getWifiCredentials(credentials) ||
         (expectedNetwork && !text::equals(expectedNetwork, credentials.ssid))) { return false; }
-    saveOnConnect = false;
-    startConnection(credentials);
+    startConnection(credentials, false);
     return true;
 }
 
 void services::wifi::disconnect() {
-    if (WiFi.disconnect()) { status = Status::Offline; }
+    if (!WiFi.disconnect()) { return; }
+    finishConnection(Status::Offline);
 }
 
 services::wifi::Status services::wifi::poll() {
+    const bool connecting = status == Status::Connecting;
+    if (!connecting && !isConnected(status)) { return status; }
+
     const auto connection = WiFi.status();
-    if (status == Status::Connecting) {
+    if (connecting) {
         if (connection == WL_CONNECTED) {
-            status = !saveOnConnect || nvs::setWifiCredentials(pendingCredentials)
+            const auto outcome = !saveOnConnect || nvs::setWifiCredentials(pendingCredentials)
                 ? Status::Connected : Status::ConnectedSaveFailed;
-            clearPendingCredentials();
+            finishConnection(outcome);
         } else if (millis() - startedAt >= CONNECT_TIMEOUT_MS) {
             WiFi.disconnect();
-            clearPendingCredentials();
-            status = Status::Failed;
+            finishConnection(Status::Failed);
         }
-    } else if (isConnected(status) && connection != WL_CONNECTED) {
+    } else if (connection != WL_CONNECTED) {
         status = Status::Offline;
     }
     return status;

@@ -31,6 +31,9 @@ namespace utilities::json {
     class Reader;
 
     std::size_t utf8BomSize(const char* content);
+    inline const char* skipUtf8Bom(const char* content) {
+        return content ? content + utf8BomSize(content) : nullptr;
+    }
     bool isBlank(const std::string& content, std::size_t offset);
     bool setEncodedField(std::string& object, const char* key, const std::string& value,
                          bool insertIfMissing);
@@ -45,20 +48,19 @@ namespace utilities::json {
             const char* _end;
             bool _valid;
 
-            Reader(const char* begin, const char* end);
+            enum class Validation { Required, AlreadyValidated };
+            Reader(const char* begin, const char* end, Validation validation = Validation::Required);
             bool _findValue(const char* key, const char* &begin, const char* &end, bool* duplicate = nullptr) const;
-            static void _skipSpaces  (const char* &cursor, const char* end);
+            template <typename ReadItem>
+            bool _visitArray(const char* key, ReadItem readItem, const char** closingBracket) const;
             static bool _skipString  (const char* &cursor, const char* end);
             static bool _skipNumber  (const char* &cursor, const char* end);
-            static bool _skipObject  (const char* &cursor, const char* end, uint8_t depth);
-            static bool _skipArray   (const char* &cursor, const char* end, uint8_t depth);
+            static bool _skipContainer(const char*& cursor, const char* end, uint8_t depth, char opening);
             static bool _skipValue   (const char* &cursor, const char* end, uint8_t depth);
             static bool _skipLiteral (const char* &cursor, const char* end, const char* literal);
             static bool _matchString (const char* &cursor, const char* end, const char* expected);
             static bool _decodeString(const char* begin,   const char* end, char* buffer, size_t size);
-            static bool _isDigit    (char value);
-            static bool _isHexDigit (char value);
-            static uint8_t _hexValue(char value);
+            static bool _readCodeUnit(const char*& cursor, const char* end, uint32_t& unit);
         public:
             using ObjectVisitor = bool (*)(const Reader& object, void* context);
             /** @brief Receives a validated unsigned array element and returns true to continue. */

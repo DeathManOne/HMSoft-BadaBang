@@ -24,6 +24,9 @@
 #pragma once
 
 #include "database/players.h"
+#include "database/weapons.h"
+
+#include <string>
 
 namespace ST7796S { class MSP4021; }
 
@@ -32,22 +35,27 @@ namespace screens {
     class PlayerEditor final {
         enum class Field { None, Firstname, Lastname, Surname, MaxShots, Energy };
         database::players::Draft playerDraft;
+        database::weapons::Draft weaponDraft;
         Field field = Field::None;
-        const char* message = "";
+        std::string message;
         bool dirty = true;
         bool keyboardWasDrawn = false;
         bool weaponMode = false;
         bool editing = false;
         std::string shotsText;
-        uint64_t maxShots = 0;
         std::string energyText;
-        uint32_t energyMilliJoules = 0;
         bool energyValid = true;
 
-        std::string& fieldValue();
-        const char* fieldLabel() const;
+        Field fieldForRow(std::size_t row) const;
+        std::string& fieldValue(Field selectedField);
+        const char* fieldLabel(Field selectedField) const;
+        void setMaxShots(uint64_t shots);
+        void setEnergy(uint32_t milliJoules);
 
     public:
+        bool isEditing() const { return editing; }
+        bool isWeapon() const { return weaponMode; }
+
         /** @brief Result of a form or keypad touch. */
         enum class Action { None, Redraw, Back, Save };
 
@@ -58,11 +66,9 @@ namespace screens {
         void reset(bool weapon = false);
         /**
          * @brief Opens the weapon form with the current catalogue values.
-         * @param name Current entry name.
-         * @param shots Maximum shot count, or zero when unspecified.
-         * @param milliJoules Energy in millijoules, or zero when unspecified.
+         * @param weapon Registered weapon to edit.
          */
-        void editWeapon(const std::string& name, uint64_t shots, uint32_t milliJoules);
+        void editWeapon(const database::weapons::Weapon& weapon);
         /**
          * @brief Opens the player form with the current names and nickname.
          * @param player Registered player to edit.
@@ -70,12 +76,9 @@ namespace screens {
         void editPlayer(const database::players::Player& player);
         /** @brief Marks the save error message for display on the next draw. */
         void showSaveError();
-        /** @return Current draft. The weapon form stores its name in firstname. */
+        /** @return Current player draft. */
         const database::players::Draft& draft() const;
-        /** @return Maximum shot count for the weapon draft, or zero when unspecified. */
-        uint64_t weaponMaxShots() const { return maxShots; }
-        /** @return Energy in millijoules for the weapon draft, or zero when unspecified. */
-        uint32_t weaponEnergyMilliJoules() const { return energyMilliJoules; }
+        const database::weapons::Draft& weaponChanges() const { return weaponDraft; }
         /**
          * @brief Draws the form or the library keypad for the selected field.
          * @param tft Initialized display instance.

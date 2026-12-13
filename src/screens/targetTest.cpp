@@ -42,7 +42,9 @@ bool screens::TargetTest::recordTarget(int target) {
 
 void screens::TargetTest::draw(ST7796S::MSP4021& tft, bool connected, unsigned rearming, bool fullRedraw) {
     if (!connected) { reset(); }
-    if (!fullRedraw && connected == previousConnected && hits == previousHits && rearming == previousRearming) {
+    const bool redrawConnection = fullRedraw || connected != previousConnected;
+    const unsigned changedRearming = rearming ^ previousRearming;
+    if (!redrawConnection && hits == previousHits && changedRearming == 0) {
         return;
     }
 
@@ -62,6 +64,7 @@ void screens::TargetTest::draw(ST7796S::MSP4021& tft, bool connected, unsigned r
     unsigned detectedCount = 0;
     unsigned previousDetectedCount = 0;
     for (int target = 0; target < COUNT_TARGET; ++target) {
+        const int targetNumber = target + 1;
         const auto count = hits[target];
         const bool detected = count != 0;
         if (detected) { ++detectedCount; }
@@ -69,7 +72,7 @@ void screens::TargetTest::draw(ST7796S::MSP4021& tft, bool connected, unsigned r
         const auto cell = menuGrid::targetCell(target, 132);
         if (fullRedraw || count != previousHits[target]) {
             char label[16];
-            std::snprintf(label, sizeof(label), "Target %d", target + 1);
+            std::snprintf(label, sizeof(label), "Target %d", targetNumber);
             char countText[16];
             std::snprintf(countText, sizeof(countText), "%u", count);
             const int rowHeight = cell.height / 2;
@@ -77,25 +80,31 @@ void screens::TargetTest::draw(ST7796S::MSP4021& tft, bool connected, unsigned r
             tft.textCenter(cell.x, cell.y, cell.width, rowHeight, label);
             tft.textCenter(cell.x, cell.y + rowHeight, cell.width, rowHeight, countText);
         }
-        const unsigned bit = utilities::targetMask::bitForTarget(target + 1);
-        if (fullRedraw || connected != previousConnected || ((rearming ^ previousRearming) & bit) != 0) {
-            tft.rectFill(cell.x, 199, cell.width, 28, background);
+        const unsigned bit = utilities::targetMask::bitForTarget(targetNumber);
+        if (redrawConnection || (changedRearming & bit) != 0) {
+            constexpr int statusGap = 5;
+            const menuGrid::Cell statusArea{cell.x, cell.y + cell.height + statusGap, cell.width, 28};
+            tft.rectFill(statusArea.x, statusArea.y, statusArea.width, statusArea.height, background);
             if (connected) {
-                tft.textCenter(cell.x, 199, cell.width, 28, (rearming & bit) != 0 ? "Rearming" : "Ready");
+                tft.textCenter(statusArea.x, statusArea.y, statusArea.width, statusArea.height,
+                               (rearming & bit) != 0 ? "Rearming" : "Ready");
             }
         }
     }
 
-    if (fullRedraw || connected != previousConnected || detectedCount != previousDetectedCount) {
-        tft.rectFill(24, 78, 432, 40, background);
+    if (redrawConnection || detectedCount != previousDetectedCount) {
+        constexpr menuGrid::Cell summaryArea{menuGrid::BOTTOM_ACTION.x, 78, menuGrid::BOTTOM_ACTION.width, 40};
+        tft.rectFill(summaryArea.x, summaryArea.y, summaryArea.width, summaryArea.height, background);
         char status[48];
         std::snprintf(status, sizeof(status), "%u/%u targets detected", detectedCount,
                       static_cast<unsigned>(COUNT_TARGET));
-        tft.textCenterLeft(24, 78, 432, 40, !connected ? "Bluetooth disconnected"
-                          : detectedCount == 0 ? "Press each target" : status);
+        const char* message = !connected ? "Bluetooth disconnected"
+                            : detectedCount == 0 ? "Press each target" : status;
+        tft.textCenterLeft(summaryArea.x, summaryArea.y, summaryArea.width, summaryArea.height, message);
     }
-    if (fullRedraw || connected != previousConnected || (detectedCount == 0) != (previousDetectedCount == 0)) {
-        const bool enabled = !connected || detectedCount != 0;
+    const bool resetAvailable = hasHits(hits);
+    if (redrawConnection || resetAvailable != hasHits(previousHits)) {
+        const bool enabled = !connected || resetAvailable;
         menuGrid::drawButton(tft, menuGrid::BOTTOM_ACTION,
                              enabled ? accent : tile, connected ? "Reset test" : "Connect Bluetooth");
     }
@@ -110,5 +119,5 @@ screens::TargetTest::Action screens::TargetTest::handleTouch(int x, int y, bool 
         return Action::None;
     }
     if (!connected) { return Action::Connect; }
-    return hits != HitCounts{} ? Action::Reset : Action::None;
+    return hasHits(hits) ? Action::Reset : Action::None;
 }

@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include "services/gameMode.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -31,17 +33,6 @@ namespace services::gameplay {
     constexpr uint64_t GUEST_PLAYER_ID = 0;
     constexpr char GUEST_NAME[] = "Guest";
 
-    /** @brief Rules that determine which target hits advance a passage. */
-    enum class Mode {
-        FreeOrder, ///< Mode 01 accepts the first hit on each target in any order.
-        Ordered    ///< Mode 02 accepts targets in ascending order.
-    };
-    /**
-     * @brief Maps a game mode to its touchscreen and archive identifier.
-     * @param mode Rules selected for the game.
-     * @return The two-character identifier, either "01" or "02".
-     */
-    inline const char* modeCode(Mode mode) { return mode == Mode::Ordered ? "02" : "01"; }
     /** @brief Maximum number of rounds accepted by configure(). */
     constexpr unsigned MAX_ROUNDS = 9;
     /**
@@ -193,7 +184,7 @@ namespace services::gameplay {
      * @param mode Rules used to determine which hits advance the passage.
      * @note The configuration is applied only when canConfigure() accepts the requested counts.
      */
-    void configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {},
+    bool configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon = {},
                    Mode mode = Mode::FreeOrder);
     /** @return The catalogue selection currently configured for the game. */
     const WeaponSelection& weapon();

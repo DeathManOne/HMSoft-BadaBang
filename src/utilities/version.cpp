@@ -22,6 +22,7 @@
  */
 
 #include "utilities/version.h"
+#include "utilities/text.h"
 
 namespace version = utilities::version;
 
@@ -35,7 +36,8 @@ bool version::toBuild(const char* const value, uint32_t& build) {
     build = 0;
     if (value == nullptr || value[0] == '\0') { return false; }
 
-    uint16_t parts[COMPONENT_COUNT] {};
+    uint32_t parsed = 0;
+    uint16_t part = 0;
     uint8_t partIndex = 0;
     uint8_t digits    = 0;
 
@@ -44,20 +46,20 @@ bool version::toBuild(const char* const value, uint32_t& build) {
         if (character == '.') {
             if (digits == 0 || partIndex + 1 >= COMPONENT_COUNT)
                 { return false; }
+            parsed = parsed * COMPONENT_BASE + part;
+            part = 0;
             ++partIndex;
             digits = 0;
             continue;
         }
-        if (character < '0' || character > '9' || digits >= COMPONENT_DIGITS)
+        if (!utilities::text::isDecimalDigit(character) || digits >= COMPONENT_DIGITS)
             { return false; }
-        parts[partIndex] = static_cast<uint16_t>(parts[partIndex] * 10U + static_cast<uint16_t>(character - '0'));
+        part = static_cast<uint16_t>(part * 10U + static_cast<uint16_t>(character - '0'));
         ++digits;
     }
 
     if (partIndex + 1 != COMPONENT_COUNT || digits == 0) { return false; }
-    for (const auto part : parts) {
-        build = build * COMPONENT_BASE + part;
-    }
+    build = parsed * COMPONENT_BASE + part;
     return true;
 }
 

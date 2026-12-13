@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -60,12 +61,15 @@ namespace services::bluetooth {
      * @param onLoss Callback for missing or incomplete target notifications, or nullptr.
      */
     void receive(void (*onLoss)());
-    /** @return True when automatic reconnection is enabled, permitted and due while disconnected. */
-    bool autoReconnectDue();
+    /** @return True when an automatic reconnect attempt was started. */
+    bool startAutoReconnect();
     /** @brief Runs a blocking scan and replaces the previous results. */
     void scan();
     /** @return The current scan results in discovery order. */
     const std::vector<ScanResult>& scanResults();
+    constexpr bool isValidScanSelection(std::size_t selection, std::size_t count) {
+        return selection != 0 && selection <= count;
+    }
     /**
      * @brief Runs a blocking connection attempt and remembers the peripheral on success.
      * @param selection One-based index in the scan results.

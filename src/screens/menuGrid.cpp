@@ -23,6 +23,7 @@
 
 #include "screens/menuGrid.h"
 #include "screens/headerButton.h"
+#include "screens/palette.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_Bold_24.h>
@@ -35,4 +36,10 @@ void screens::menuGrid::drawTitle(ST7796S::MSP4021& tft, const char* title) {
 void screens::menuGrid::drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text) {
     tft.rectFill(cell.x, cell.y, cell.width, cell.height, color);
     tft.textCenter(cell.x, cell.y, cell.width, cell.height, text);
+}
+
+void screens::menuGrid::drawOptionalButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color,
+                                           const char* text) {
+    if (text) { drawButton(tft, cell, color, text); }
+    else { tft.rectFill(cell.x, cell.y, cell.width, cell.height, screens::palette::background(tft)); }
 }

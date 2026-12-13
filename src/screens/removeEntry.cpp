@@ -30,13 +30,6 @@
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
 
-namespace {
-    constexpr int CONFIRM_X = 24;
-    constexpr int BUTTON_Y = 246;
-    constexpr int WIDTH = 432;
-    constexpr int HEIGHT = 50;
-}
-
 void screens::RemoveEntry::open(const std::string& entryName, const std::string& description) {
     name = entryName;
     details = description;
@@ -50,31 +43,31 @@ void screens::RemoveEntry::showError(const char* message) {
 }
 
 void screens::RemoveEntry::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
-    if (!fullRedraw) {
-        if (errorDirty) {
-            tft.rectFill(24, 162, 432, 36, screens::palette::background(tft));
-            if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
-        }
-        errorDirty = false;
-        return;
-    }
+    if (!fullRedraw && !errorDirty) { return; }
     errorDirty = false;
-    tft.fillScreen(screens::palette::background(tft));
-    tft.setTextColor(screens::palette::text(tft));
-    screens::menuGrid::drawTitle(tft, "Confirm deletion");
-    tft.setFont(ST7796S::DejaVuSans_16);
-    headerButton::draw(tft, screens::palette::tile(tft), "Cancel");
-    auto label = name;
-    screens::catalogLayout::fitText(tft, label, 432);
-    tft.textCenterLeft(24, 80, 432, 40, label.c_str());
-    if (!details.empty()) { tft.textCenterLeft(24, 125, 432, 32, details.c_str()); }
-    if (errorMessage) { tft.textCenterLeft(24, 162, 432, 36, errorMessage); }
-    menuGrid::drawButton(tft, {CONFIRM_X, BUTTON_Y, WIDTH, HEIGHT}, screens::palette::destructive(tft), "Delete");
+    constexpr auto actionArea = menuGrid::BOTTOM_ACTION;
+    constexpr menuGrid::Cell nameArea{actionArea.x, 80, actionArea.width, 40};
+    constexpr menuGrid::Cell detailsArea{actionArea.x, 125, actionArea.width, 32};
+    constexpr menuGrid::Cell errorArea{actionArea.x, 162, actionArea.width, 36};
+    const auto background = screens::palette::background(tft);
+    if (fullRedraw) {
+        tft.fillScreen(background);
+        tft.setTextColor(screens::palette::text(tft));
+        menuGrid::drawTitle(tft, "Confirm deletion");
+        tft.setFont(ST7796S::DejaVuSans_16);
+        headerButton::draw(tft, screens::palette::tile(tft), "Cancel");
+        catalogLayout::drawFittedText(tft, nameArea, name);
+        catalogLayout::drawFittedText(tft, detailsArea, details);
+        menuGrid::drawButton(tft, actionArea, screens::palette::destructive(tft), "Delete");
+    } else {
+        tft.rectFill(errorArea.x, errorArea.y, errorArea.width, errorArea.height, background);
+    }
+    if (errorMessage) {
+        tft.textCenterLeft(errorArea.x, errorArea.y, errorArea.width, errorArea.height, errorMessage);
+    }
 }
 
 screens::RemoveEntry::Action screens::RemoveEntry::handleTouch(int x, int y) const {
     if (headerButton::contains(x, y)) { return Action::Cancel; }
-    if (y < BUTTON_Y || y >= BUTTON_Y + HEIGHT) { return Action::None; }
-    if (x >= CONFIRM_X && x < CONFIRM_X + WIDTH) { return Action::Confirm; }
-    return Action::None;
+    return menuGrid::BOTTOM_ACTION.contains(x, y) ? Action::Confirm : Action::None;
 }

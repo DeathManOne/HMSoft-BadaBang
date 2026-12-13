@@ -24,22 +24,19 @@
 #include "services/storage.h"
 #include "database/games.h"
 #include "database/roundCount.h"
-#include "utilities/json/reader.h"
 
-#include <Arduino.h>
 #include <SDCard.h>
 #include <SPI.h>
 #include <algorithm>
 #include <cstring>
 #include <memory>
-#include <utility>
 
 namespace storage = services::storage;
 
 namespace {
     constexpr char PLAYERS_TEMP[] = FILE_PLAYERS ".tmp";
     constexpr char PLAYERS_BACKUP[] = FILE_PLAYERS ".bak";
-    constexpr size_t MAX_CATALOG_FILE_BYTES = 16U * 1024U;
+    constexpr size_t MAX_CATALOG_FILE_BYTES = 16U * storage::BYTES_PER_KIB;
     constexpr char GAMES_TEMP[] = FILE_GAMES ".tmp";
     constexpr char GAMES_BACKUP[] = FILE_GAMES ".bak";
     constexpr char WEAPONS_TEMP[] = FILE_WEAPONS ".tmp";
@@ -60,7 +57,9 @@ namespace {
 
     bool readFileChunk(const uint8_t* bytes, size_t length, void* context) {
         auto& buffer = *static_cast<FileBuffer*>(context);
-        buffer.limitExceeded = length > buffer.limit - buffer.text.size();
+        if (buffer.rejected) { return false; }
+        const auto used = buffer.text.size();
+        buffer.limitExceeded = used > buffer.limit || length > buffer.limit - used;
         if (buffer.limitExceeded || std::memchr(bytes, 0, length)) {
             buffer.rejected = true;
             return false;
@@ -99,8 +98,12 @@ namespace {
         return card->fileExists(path) || !card->fileExists(backup) || card->fileRename(backup, path);
     }
 
+    bool restorePlayerRoster() {
+        return restoreBackup(FILE_PLAYERS, PLAYERS_BACKUP);
+    }
+
     bool readPlayerRoster(FileBuffer& buffer, bool& hadFile) {
-        if (!storage::canAddPlayer() || !restoreBackup(FILE_PLAYERS, PLAYERS_BACKUP)) { return false; }
+        if (!storage::canAddPlayer() || !restorePlayerRoster()) { return false; }
         return readOptionalDataFile(FILE_PLAYERS, buffer, hadFile);
     }
 
@@ -109,8 +112,12 @@ namespace {
         return cardStatus == storage::Status::PlayersLoaded && readPlayerRoster(buffer, hadFile) && hadFile;
     }
 
+    bool prepareWeaponCatalog() {
+        return storage::isMounted() && restoreBackup(FILE_WEAPONS, WEAPONS_BACKUP);
+    }
+
     bool readWeaponCatalog(FileBuffer& buffer, bool& hadFile) {
-        if (!storage::canAddWeapon()) { return false; }
+        if (!prepareWeaponCatalog()) { return false; }
         return readOptionalDataFile(FILE_WEAPONS, buffer, hadFile);
     }
 
@@ -126,7 +133,7 @@ namespace {
     }
 
     ArchiveRead readGameArchive(FileBuffer& buffer, bool* hadFile = nullptr) {
-        if (cardStatus == storage::Status::Unavailable) { return ArchiveRead::CardUnavailable; }
+        if (!storage::isMounted()) { return ArchiveRead::CardUnavailable; }
         if (!restoreGameArchive()) { return ArchiveRead::RestoreFailed; }
 
         buffer.limit = storage::MAX_GAME_FILE_BYTES;
@@ -162,6 +169,7 @@ namespace {
             return false;
         }
         roster.swap(candidate);
+        cardStatus = storage::Status::PlayersLoaded;
         ++rosterRevision;
         return true;
     }
@@ -176,42 +184,6 @@ namespace {
         return true;
     }
 
-    struct CounterRanges {
-        std::vector<std::pair<const char*, const char*>> values;
-    };
-
-    bool locateCounter(const utilities::json::Reader& entry, void* context) {
-        const char* begin = nullptr;
-        const char* end = nullptr;
-        bool duplicate = false;
-        if (entry.valueRange(database::roundCount::KEY, begin, end, &duplicate) &&
-            (end - begin != 1 || *begin != '0')) {
-            static_cast<CounterRanges*>(context)->values.emplace_back(begin, end);
-        }
-        return !duplicate;
-    }
-
-    bool zeroCounters(std::string& content, const char* array, bool& changed) {
-        const auto first = utilities::json::utf8BomSize(content.c_str());
-        if (utilities::json::isBlank(content, first)) { return true; }
-        CounterRanges ranges;
-        const char* source = content.c_str();
-        if (!utilities::json::Reader(source + first).visitObjects(array, locateCounter, &ranges)) { return false; }
-        if (ranges.values.empty()) { return true; }
-
-        std::string updated;
-        updated.reserve(content.size());
-        const char* cursor = source;
-        for (const auto& range : ranges.values) {
-            updated.append(cursor, range.first - cursor);
-            updated += '0';
-            cursor = range.second;
-        }
-        updated.append(cursor, source + content.size() - cursor);
-        content.swap(updated);
-        changed = true;
-        return true;
-    }
 }
 
 void storage::begin() {
@@ -240,6 +212,10 @@ storage::Status storage::status() {
     return cardStatus;
 }
 
+bool storage::isMounted() {
+    return cardStatus != Status::Unavailable;
+}
+
 const std::vector<database::players::Player>& storage::players() {
     return roster;
 }
@@ -258,16 +234,12 @@ bool storage::addPlayer(const database::players::Draft& draft) {
     if (!readPlayerRoster(buffer, hadFile)) { return false; }
     if (!hadFile) {
         if (cardStatus == Status::PlayersLoaded) { return false; }
-        buffer.text = "{\"players\":[]}";
+        buffer.text = database::players::EMPTY_ROSTER;
     }
 
     std::vector<database::players::Player> candidate;
-    if (!database::players::append(buffer.text, draft, candidate) || !writePlayers(buffer.text, hadFile, candidate)) {
-        return false;
-    }
-
-    cardStatus = Status::PlayersLoaded;
-    return true;
+    return database::players::append(buffer.text, draft, candidate) &&
+           writePlayers(buffer.text, hadFile, candidate);
 }
 
 bool storage::countCompletedRound(unsigned round, const std::vector<gameplay::PassageResult>& passages) {
@@ -366,15 +338,11 @@ bool storage::countWeaponRound(const gameplay::WeaponSelection& weapon) {
            writeWeapons(buffer.text, true);
 }
 
-bool storage::canAddWeapon() {
-    return cardStatus != Status::Unavailable && restoreBackup(FILE_WEAPONS, WEAPONS_BACKUP);
-}
-
-bool storage::addWeapon(const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules) {
+bool storage::addWeapon(const database::weapons::Draft& draft) {
     FileBuffer buffer;
     bool hadFile = false;
     return readWeaponCatalog(buffer, hadFile) &&
-           database::weapons::append(buffer.text, name, maxShots, energyMilliJoules) &&
+           database::weapons::append(buffer.text, draft) &&
            writeWeaponCatalog(buffer.text, hadFile);
 }
 
@@ -386,15 +354,15 @@ bool storage::removeWeapon(std::size_t index, const std::string& expectedName) {
 }
 
 bool storage::updateWeapon(std::size_t index, const std::string& expectedName,
-                           const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules) {
+                           const database::weapons::Draft& draft) {
     FileBuffer buffer;
     return readWeaponsForEdit(buffer) &&
-           database::weapons::update(buffer.text, index, expectedName, name, maxShots, energyMilliJoules) &&
+           database::weapons::update(buffer.text, index, expectedName, draft) &&
            writeWeaponCatalog(buffer.text, true);
 }
 
 bool storage::clearWeapons() {
-    return canAddWeapon() && writeWeaponCatalog(database::weapons::EMPTY_CATALOG, card->fileExists(FILE_WEAPONS));
+    return prepareWeaponCatalog() && writeWeaponCatalog(database::weapons::EMPTY_CATALOG, card->fileExists(FILE_WEAPONS));
 }
 
 bool storage::clearPlayers() {
@@ -409,22 +377,22 @@ bool storage::clearPlayers() {
 }
 
 bool storage::clearGameHistory() {
-    if (cardStatus == Status::Unavailable || !restoreGameArchive()) { return false; }
+    if (!isMounted() || !restoreGameArchive()) { return false; }
     if (!writeEmptyGameArchive()) {
         return false;
     }
-    return card->fileDelete(GAMES_BACKUP) && verifyEmptyGameHistory();
+    return verifyEmptyGameHistory() && card->fileDelete(GAMES_BACKUP);
 }
 
-bool storage::gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes) {
-    if (cardStatus == Status::Unavailable) { return false; }
+bool storage::gameHistorySizes(std::size_t& archiveBytes, std::size_t* backupBytes) {
+    if (!isMounted()) { return false; }
     archiveBytes = card->fileSize(FILE_GAMES);
-    backupBytes = card->fileSize(GAMES_BACKUP);
+    if (backupBytes) { *backupBytes = card->fileSize(GAMES_BACKUP); }
     return true;
 }
 
 storage::ClearStatisticsResult storage::clearStatistics() {
-    if (!canAddPlayer() || !canAddWeapon() || !restoreBackup(FILE_PLAYERS, PLAYERS_BACKUP) ||
+    if (!canAddPlayer() || !prepareWeaponCatalog() || !restorePlayerRoster() ||
         !restoreGameArchive()) {
         return ClearStatisticsResult::Unavailable;
     }
@@ -434,13 +402,13 @@ storage::ClearStatisticsResult storage::clearStatistics() {
     std::vector<database::players::Player> candidate;
     bool playersChanged = false;
     bool weaponsChanged = false;
-    const bool hasPlayers = card->fileExists(FILE_PLAYERS);
-    const bool hasWeapons = card->fileExists(FILE_WEAPONS);
-    if ((hasPlayers && (!readDataFile(FILE_PLAYERS, playerFile) ||
-                        !zeroCounters(playerFile.text, database::players::ROSTER_KEY, playersChanged) ||
+    bool hasPlayers = false;
+    bool hasWeapons = false;
+    if (!readOptionalDataFile(FILE_PLAYERS, playerFile, hasPlayers) ||
+        (hasPlayers && (!database::roundCount::resetAll(playerFile.text, database::players::ROSTER_KEY, playersChanged) ||
                         !database::players::parse(playerFile.text.c_str(), candidate))) ||
-        (hasWeapons && (!readDataFile(FILE_WEAPONS, weaponFile) ||
-                        !zeroCounters(weaponFile.text, database::weapons::CATALOG_KEY, weaponsChanged)))) {
+        !readOptionalDataFile(FILE_WEAPONS, weaponFile, hasWeapons) ||
+        (hasWeapons && !database::roundCount::resetAll(weaponFile.text, database::weapons::CATALOG_KEY, weaponsChanged))) {
         return ClearStatisticsResult::InvalidCatalog;
     }
     if (playersChanged && !writePlayers(playerFile.text, true, candidate)) {
@@ -452,10 +420,13 @@ storage::ClearStatisticsResult storage::clearStatistics() {
     if (!writeEmptyGameArchive()) {
         return ClearStatisticsResult::HistoryFailed;
     }
+    if (!verifyEmptyGameHistory()) {
+        return ClearStatisticsResult::CleanupFailed;
+    }
 
     bool cleaned = true;
     for (const char* path : {PLAYERS_BACKUP, WEAPONS_BACKUP, GAMES_BACKUP, PLAYERS_TEMP, WEAPONS_TEMP, GAMES_TEMP}) {
         if (!card->fileDelete(path)) { cleaned = false; }
     }
-    return cleaned && verifyEmptyGameHistory() ? ClearStatisticsResult::Cleared : ClearStatisticsResult::CleanupFailed;
+    return cleaned ? ClearStatisticsResult::Cleared : ClearStatisticsResult::CleanupFailed;
 }

@@ -24,9 +24,12 @@
 #pragma once
 
 #include "database/games.h"
-#include "database/players.h"
+
+#include <cstdint>
+#include <string>
 
 namespace ST7796S { class MSP4021; }
+namespace database::players { struct Player; }
 
 namespace screens {
     /** @brief Displays a player's saved round count and archived timing statistics. */

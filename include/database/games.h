@@ -25,6 +25,11 @@
 
 #include "services/gameplay.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
 namespace database::games {
     constexpr char ARCHIVE_KEY[] = "games";
     constexpr char EMPTY_ARCHIVE[] = "{\"games\":[]}";
@@ -36,6 +41,10 @@ namespace database::games {
         uint64_t fastestMs = 0;
         /** @brief Sum of the archived passage durations in milliseconds. */
         uint64_t totalMs = 0;
+
+        uint64_t averageMs() const {
+            return passages == 0 ? 0 : totalMs / passages;
+        }
     };
 
     /** @brief A passage descriptor used to look up interval details in the current archive. */

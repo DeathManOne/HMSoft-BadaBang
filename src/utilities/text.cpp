@@ -22,9 +22,31 @@
  */
 
 #include <cstring>
+#include <limits>
 #include "utilities/text.h"
 
 namespace text = utilities::text;
+
+std::size_t text::utf8PrefixSize(const std::string& value, std::size_t maxBytes) {
+    if (maxBytes >= value.size()) { return value.size(); }
+    while (maxBytes > 0 && (static_cast<unsigned char>(value[maxBytes]) & 0xC0U) == 0x80U) {
+        --maxBytes;
+    }
+    return maxBytes;
+}
+
+bool text::parseUnsigned(const char* begin, const char* end, uint64_t& value) {
+    if (!begin || !end || begin >= end) { return false; }
+    uint64_t parsed = 0;
+    for (auto cursor = begin; cursor < end; ++cursor) {
+        if (!isDecimalDigit(*cursor)) { return false; }
+        const auto digit = static_cast<unsigned>(*cursor - '0');
+        if (parsed > ((std::numeric_limits<uint64_t>::max)() - digit) / 10) { return false; }
+        parsed = parsed * 10 + digit;
+    }
+    value = parsed;
+    return true;
+}
 
 bool text::copy(char* const destination, const size_t destinationSize, const char* const source) {
     if (destination == nullptr || destinationSize == 0U)

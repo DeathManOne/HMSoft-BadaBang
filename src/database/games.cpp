@@ -140,8 +140,12 @@ namespace {
         return true;
     }
 
+    bool fitsWithin(std::size_t usedBytes, std::size_t addedBytes, std::size_t maxBytes) {
+        return usedBytes <= maxBytes && addedBytes <= maxBytes - usedBytes;
+    }
+
     bool appendPart(std::string& entry, const std::string& part, std::size_t maxBytes) {
-        if (part.size() > maxBytes - entry.size()) { return false; }
+        if (!fitsWithin(entry.size(), part.size(), maxBytes)) { return false; }
         entry += part;
         return true;
     }
@@ -237,14 +241,11 @@ database::games::AppendResult database::games::append(
 
     const auto archiveBytes = initialize ? jsonStart + emptyArchiveBytes : content.size();
     const auto addedBytes = entry.size() + (hasGames ? 1U : 0U);
-    if (archiveBytes > maxBytes || addedBytes > maxBytes - archiveBytes) { return AppendResult::Full; }
+    if (!fitsWithin(archiveBytes, addedBytes, maxBytes)) { return AppendResult::Full; }
 
-    auto offset = jsonStart + (closingBracket - source);
+    const auto offset = jsonStart + (closingBracket - source);
+    if (hasGames) { entry.insert(0, 1, ','); }
     if (initialize) { content.replace(jsonStart, std::string::npos, EMPTY_ARCHIVE); }
-    if (hasGames) {
-        content.insert(offset, 1, ',');
-        ++offset;
-    }
     content.insert(offset, entry);
     return AppendResult::Appended;
 }

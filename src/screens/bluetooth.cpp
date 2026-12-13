@@ -22,9 +22,11 @@
  */
 
 #include "screens/bluetooth.h"
+#include "services/bluetooth.h"
 #include "screens/palette.h"
 #include "screens/headerButton.h"
 #include "screens/menuGrid.h"
+#include "utilities/text.h"
 
 #include <MSP4021.h>
 #include <fonts/DejaVuSans_16.h>
@@ -33,10 +35,16 @@
 namespace {
     using screens::menuGrid::Cell;
     using screens::menuGrid::drawButton;
+    using screens::menuGrid::BOTTOM_ACTION;
 
-    constexpr Cell CONNECT{24, 178, 432, 50};
-    constexpr Cell SCAN{24, 246, 208, 50};
-    constexpr Cell NEXT{248, 246, 208, 50};
+    constexpr Cell CONNECT{BOTTOM_ACTION.x, 178, BOTTOM_ACTION.width, BOTTOM_ACTION.height};
+    constexpr Cell SCAN = screens::menuGrid::BOTTOM_ACTION_LEFT;
+    constexpr Cell NEXT = screens::menuGrid::BOTTOM_ACTION_RIGHT;
+    constexpr std::size_t MAX_DEVICE_NAME_BYTES = 24;
+
+    bool canBrowseResults(std::size_t count) {
+        return count > 1;
+    }
 }
 
 void screens::Bluetooth::draw(ST7796S::MSP4021& tft,
@@ -58,42 +66,44 @@ void screens::Bluetooth::draw(ST7796S::MSP4021& tft,
 
     const auto updateText = [&](int y, int height, const char* value, std::string& previous) {
         if (fullRedraw || previous != value) {
-            tft.rectFill(24, y, 432, height, background);
-            if (*value != '\0') { tft.textCenter(24, y, 432, height, value); }
+            const Cell area{BOTTOM_ACTION.x, y, BOTTOM_ACTION.width, height};
+            tft.rectFill(area.x, area.y, area.width, area.height, background);
+            if (*value != '\0') { tft.textCenter(area.x, area.y, area.width, area.height, value); }
             previous = value;
         }
     };
-    const bool canConnect = result != nullptr;
-    const bool canNext = count > 1;
+    const bool canConnect = result != nullptr && services::bluetooth::isValidScanSelection(selection, count);
+    const bool canNext = canBrowseResults(count);
     std::string name;
     char details[64] = {};
     if (canConnect) {
-        name = result->name.empty() ? "(unnamed)" : result->name.substr(0, 24);
+        name = result->name.substr(0, utilities::text::utf8PrefixSize(result->name, MAX_DEVICE_NAME_BYTES));
         std::snprintf(details, sizeof(details), "%s   %d dBm   %u/%u", result->address.c_str(),
                       result->rssi, static_cast<unsigned>(selection), static_cast<unsigned>(count));
     } else if (status == nullptr) {
-        name = "No BLE devices found";
+        name = "No named BLE devices found";
     }
     updateText(62, 26, status != nullptr ? status : "", previousStatus);
     updateText(88, 34, name.c_str(), previousName);
     updateText(128, 34, details, previousDetails);
 
     if (fullRedraw || canConnect != previousCanConnect) {
-        if (canConnect) { drawButton(tft, CONNECT, accent, "Connect"); }
-        else { tft.rectFill(CONNECT.x, CONNECT.y, CONNECT.width, CONNECT.height, background); }
+        menuGrid::drawOptionalButton(tft, CONNECT, accent, canConnect ? "Connect" : nullptr);
     }
     if (fullRedraw || canNext != previousCanNext) {
-        if (canNext) { drawButton(tft, NEXT, tile, "Next"); }
-        else { tft.rectFill(NEXT.x, NEXT.y, NEXT.width, NEXT.height, background); }
+        menuGrid::drawOptionalButton(tft, NEXT, tile, canNext ? "Next" : nullptr);
     }
     previousCanConnect = canConnect;
     previousCanNext = canNext;
 }
 
-screens::Bluetooth::Action screens::Bluetooth::handleTouch(int x, int y) const {
+screens::Bluetooth::Action screens::Bluetooth::handleTouch(int x, int y, std::size_t selection,
+                                                           std::size_t count) const {
     if (headerButton::contains(x, y)) { return Action::Back; }
     if (SCAN.contains(x, y)) { return Action::Scan; }
-    if (NEXT.contains(x, y)) { return Action::Next; }
-    if (CONNECT.contains(x, y)) { return Action::Connect; }
+    if (NEXT.contains(x, y) && canBrowseResults(count)) { return Action::Next; }
+    if (CONNECT.contains(x, y) && services::bluetooth::isValidScanSelection(selection, count)) {
+        return Action::Connect;
+    }
     return Action::None;
 }

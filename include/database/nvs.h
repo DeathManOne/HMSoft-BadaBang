@@ -58,37 +58,32 @@ namespace database::nvs {
      */
     bool setBluetoothPeer(const char* address);
 
+    struct TouchCalibration {
+        bool swapXY = false;
+        bool invertX = false;
+        bool invertY = false;
+        float coeffXA = 0.0f;
+        float coeffXB = 0.0f;
+        float coeffXC = 0.0f;
+        float coeffYA = 0.0f;
+        float coeffYB = 0.0f;
+        float coeffYC = 0.0f;
+    };
+
     /**
      * Retrieves the touchscreen calibration for the normal display orientation.
-     * Output parameters are modified only when a stored calibration is available.
-     * @param swapXY Receives whether the X and Y axes are swapped.
-     * @param invertX Receives whether the X axis is inverted.
-     * @param invertY Receives whether the Y axis is inverted.
-     * @param cxa Receives the X-axis coefficient A.
-     * @param cxb Receives the X-axis coefficient B.
-     * @param cxc Receives the X-axis coefficient C.
-     * @param cya Receives the Y-axis coefficient A.
-     * @param cyb Receives the Y-axis coefficient B.
-     * @param cyc Receives the Y-axis coefficient C.
+     * @param calibration Destination modified only when a stored calibration is available.
      * @return `true` when a complete stored calibration was retrieved, otherwise `false`.
      */
-    bool getTouchCalibrationNormal(bool &swapXY, bool &invertX, bool &invertY, float &cxa, float &cxb, float &cxc, float &cya, float &cyb, float &cyc);
+    bool getTouchCalibrationNormal(TouchCalibration& calibration);
 
     /**
      * Stores the touchscreen calibration for the normal display orientation.
      * The calibration is marked as valid only after every calibration value is written.
-     * @param swapXY Whether the X and Y axes are swapped.
-     * @param invertX Whether the X axis is inverted.
-     * @param invertY Whether the Y axis is inverted.
-     * @param cxa X-axis coefficient A.
-     * @param cxb X-axis coefficient B.
-     * @param cxc X-axis coefficient C.
-     * @param cya Y-axis coefficient A.
-     * @param cyb Y-axis coefficient B.
-     * @param cyc Y-axis coefficient C.
+     * @param calibration Axis orientation and affine coefficients.
      * @return `true` when the complete calibration was stored, otherwise `false`.
      */
-    bool setTouchCalibrationNormal(bool swapXY, bool invertX, bool invertY, float cxa, float cxb, float cxc, float cya, float cyb, float cyc);
+    bool setTouchCalibrationNormal(const TouchCalibration& calibration);
 
     /**
      * Retrieves the stored Wi-Fi SSID.

@@ -23,9 +23,13 @@
 
 #pragma once
 
-#include "services/gameplay.h"
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
 namespace database::players { struct Draft; }
+namespace database::weapons { struct Draft; }
+namespace services::gameplay { struct Snapshot; }
 
 namespace services::display {
     /** @brief Requests that the application loop perform an action selected on the touchscreen. */
@@ -96,10 +100,7 @@ namespace services::display {
     const database::players::Draft& playerDraft();
     /** @return The ID of the player whose statistics page opened the editor. */
     uint64_t selectedPlayerId();
-    /** @return The weapon draft's configured maximum shot count, or zero when unspecified. */
-    uint64_t weaponMaxShots();
-    /** @return The weapon draft's energy in millijoules, or zero when unspecified. */
-    uint32_t weaponEnergyMilliJoules();
+    const database::weapons::Draft& weaponDraft();
     /** @return The zero-based catalogue index selected for TouchAction::UpdateWeapon. */
     std::size_t selectedWeaponIndex();
     /** @return The original catalogue name for TouchAction::UpdateWeapon, valid until the list is reloaded. */
@@ -108,5 +109,5 @@ namespace services::display {
      * @brief Closes the player or weapon editor on success, or displays its save error.
      * @param saved Whether the editor's draft was saved.
      */
-    void setPlayerSaveResult(bool saved);
+    void setEditorSaveResult(bool saved);
 }

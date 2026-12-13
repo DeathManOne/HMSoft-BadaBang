@@ -35,23 +35,22 @@ using utilities::json::Reader;
 
 namespace {
     constexpr size_t MAX_PLAYERS = 64;
-    constexpr size_t NAME_CAPACITY = 64;
+    constexpr char ID_KEY[] = "id";
+    constexpr char DELETED_KEY[] = "deleted";
     constexpr char FIRSTNAME_KEY[] = "firstname";
     constexpr char LASTNAME_KEY[] = "lastname";
     constexpr char SURNAME_KEY[] = "surname";
+
+    std::string deletedPlayerEntry(uint64_t id) {
+        return std::string("{\"") + ID_KEY + "\":" + std::to_string(id) +
+               ",\"" + DELETED_KEY + "\":true}";
+    }
 
     bool writePlayerFields(utilities::json::Writer& writer, const players::Draft& draft, uint64_t roundCount) {
         return writer.string(FIRSTNAME_KEY, draft.firstname.c_str()) &&
                writer.string(LASTNAME_KEY, draft.lastname.c_str()) &&
                writer.string(SURNAME_KEY, draft.surname.c_str()) &&
                writer.unsignedInteger(database::roundCount::KEY, roundCount);
-    }
-
-    bool isValidDraft(const players::Draft& draft) {
-        return (!draft.firstname.empty() || !draft.lastname.empty()) &&
-               draft.firstname.size() < NAME_CAPACITY &&
-               draft.lastname.size() < NAME_CAPACITY &&
-               draft.surname.size() < NAME_CAPACITY;
     }
 
     std::string alphabeticalKey(const std::string& value) {
@@ -100,12 +99,10 @@ namespace {
         });
     }
 
-    const char* jsonStart(const char* content) {
-        return content ? content + utilities::json::utf8BomSize(content) : content;
-    }
+    using utilities::json::skipUtf8Bom;
 
     bool readName(const Reader& object, const char* key, std::string& value) {
-        char buffer[NAME_CAPACITY];
+        char buffer[players::MAX_NAME_BYTES + 1];
         if (!object.string(key, buffer, sizeof(buffer))) { return false; }
         for (const char* cursor = buffer; *cursor != '\0'; ++cursor) {
             const auto character = static_cast<unsigned char>(*cursor);
@@ -126,15 +123,19 @@ namespace {
         const char* targetEnd = nullptr;
     };
 
+    bool isDeletedPlayer(const Reader& object) {
+        bool deleted = false;
+        return object.boolean(DELETED_KEY, deleted) && deleted;
+    }
+
     bool readPlayer(const Reader& object, void* context) {
         auto& file = *static_cast<PlayerFile*>(context);
         auto& roster = file.roster;
         players::Player player{};
-        if (!object.unsignedInteger("id", player.id)) { return false; }
+        if (!object.unsignedInteger(ID_KEY, player.id)) { return false; }
         file.hasEntries = true;
         file.maxId = std::max(file.maxId, player.id);
-        bool deleted = false;
-        if (object.boolean("deleted", deleted) && deleted) { return true; }
+        if (isDeletedPlayer(object)) { return true; }
         if (roster.size() >= MAX_PLAYERS) { return false; }
         if (file.targetId && *file.targetId == player.id) {
             file.targetBegin = object.openingBrace();
@@ -149,7 +150,7 @@ namespace {
         const bool hasFirstname = readName(object, FIRSTNAME_KEY, player.firstname);
         const bool hasLastname = readName(object, LASTNAME_KEY, player.lastname);
         if (hasFirstname || hasLastname) {
-            if (!hasFirstname || !hasLastname || (player.firstname.empty() && player.lastname.empty()) ||
+            if (!hasFirstname || !hasLastname || !players::hasRequiredName(player.firstname, player.lastname) ||
                 !readName(object, SURNAME_KEY, player.surname) ||
                 !object.unsignedInteger(database::roundCount::KEY, player.countGamePlayed)) {
                 return false;
@@ -165,9 +166,13 @@ namespace {
         return true;
     }
 
+    bool readRoster(const Reader& root, PlayerFile& file, const char** closingBracket = nullptr) {
+        return root.visitObjects(players::ROSTER_KEY, readPlayer, &file, closingBracket);
+    }
+
     bool findPlayerForEdit(const std::string& content, uint64_t id, PlayerFile& file) {
         file.targetId = &id;
-        const bool parsed = Reader(jsonStart(content.c_str())).visitObjects(players::ROSTER_KEY, readPlayer, &file);
+        const bool parsed = readRoster(Reader(skipUtf8Bom(content.c_str())), file);
         file.targetId = nullptr;
         return parsed && file.targetBegin;
     }
@@ -180,7 +185,8 @@ namespace {
     bool editRoundCount(const Reader& object, void* context) {
         auto& round = *static_cast<RoundCounts*>(context);
         uint64_t id = 0;
-        if (!object.unsignedInteger("id", id)) { return false; }
+        if (!object.unsignedInteger(ID_KEY, id)) { return false; }
+        if (isDeletedPlayer(object)) { return true; }
         if (std::find(round.participantIds.begin(), round.participantIds.end(), id) ==
             round.participantIds.end()) {
             return true;
@@ -194,23 +200,21 @@ namespace {
 
 }
 
+bool players::isValidDraft(const Draft& draft) {
+    return hasRequiredName(draft.firstname, draft.lastname) &&
+           draft.firstname.size() <= MAX_NAME_BYTES &&
+           draft.lastname.size() <= MAX_NAME_BYTES &&
+           draft.surname.size() <= MAX_NAME_BYTES;
+}
+
 bool players::incrementRoundCounts(std::string& content, const std::vector<uint64_t>& participantIds,
                                    std::vector<Player>& roster) {
     RoundCounts round{participantIds, {}};
-    if (!Reader(jsonStart(content.c_str())).visitObjects(ROSTER_KEY, editRoundCount, &round) ||
+    if (!Reader(skipUtf8Bom(content.c_str())).visitObjects(ROSTER_KEY, editRoundCount, &round) ||
         round.edits.size() != participantIds.size()) {
         return false;
     }
-    const char* source = content.c_str();
-    const char* cursor = source;
-    std::string updated;
-    updated.reserve(content.size());
-    for (const auto& edit : round.edits) {
-        updated.append(cursor, edit.begin - cursor);
-        updated += edit.replacement;
-        cursor = edit.end;
-    }
-    updated.append(cursor, source + content.size() - cursor);
+    auto updated = database::roundCount::applyEdits(content, round.edits);
     if (!parse(updated.c_str(), roster)) { return false; }
     content.swap(updated);
     return true;
@@ -219,7 +223,7 @@ bool players::incrementRoundCounts(std::string& content, const std::vector<uint6
 bool players::parse(const char* content, std::vector<Player>& roster) {
     std::vector<Player> candidate;
     PlayerFile file{candidate};
-    if (!Reader(jsonStart(content)).visitObjects(ROSTER_KEY, readPlayer, &file)) { return false; }
+    if (!readRoster(Reader(skipUtf8Bom(content)), file)) { return false; }
     sortRoster(candidate);
     roster.swap(candidate);
     return true;
@@ -231,7 +235,7 @@ bool players::remove(std::string& content, uint64_t id, std::vector<Player>& ros
     if (!findPlayerForEdit(content, id, file)) { return false; }
     const size_t offset = file.targetBegin - content.c_str();
     const size_t length = file.targetEnd - file.targetBegin;
-    content.replace(offset, length, "{\"id\":" + std::to_string(id) + ",\"deleted\":true}");
+    content.replace(offset, length, deletedPlayerEntry(id));
     return parse(content.c_str(), roster);
 }
 
@@ -265,14 +269,13 @@ bool players::update(std::string& content, uint64_t id, const Draft& draft, std:
 bool players::clear(std::string& content) {
     std::vector<Player> candidate;
     PlayerFile file{candidate};
-    const Reader root(jsonStart(content.c_str()));
+    const Reader root(skipUtf8Bom(content.c_str()));
     const char* begin = nullptr;
     const char* end = nullptr;
-    if (!root.visitObjects(ROSTER_KEY, readPlayer, &file) || !root.valueRange(ROSTER_KEY, begin, end)) {
+    if (!readRoster(root, file) || !root.valueRange(ROSTER_KEY, begin, end)) {
         return false;
     }
-    const std::string reserved = file.maxId == 0 ? "[]" :
-        "[{\"id\":" + std::to_string(file.maxId) + ",\"deleted\":true}]";
+    const std::string reserved = file.maxId == 0 ? "[]" : "[" + deletedPlayerEntry(file.maxId) + "]";
     content.replace(begin - content.c_str(), end - begin, reserved);
     return true;
 }
@@ -296,7 +299,7 @@ bool players::append(std::string& content, const Draft& draft, std::vector<Playe
     PlayerFile file{candidate};
     const char* const begin = content.c_str();
     const char* closingBracket = nullptr;
-    if (!Reader(jsonStart(begin)).visitObjects(ROSTER_KEY, readPlayer, &file, &closingBracket) ||
+    if (!readRoster(Reader(skipUtf8Bom(begin)), file, &closingBracket) ||
         candidate.size() >= MAX_PLAYERS) {
         return false;
     }
@@ -305,7 +308,7 @@ bool players::append(std::string& content, const Draft& draft, std::vector<Playe
 
     char entry[1536];
     utilities::json::Writer writer(entry, sizeof(entry));
-    if (!writer.beginObject() || !writer.unsignedInteger("id", file.maxId + 1) ||
+    if (!writer.beginObject() || !writer.unsignedInteger(ID_KEY, file.maxId + 1) ||
         !writePlayerFields(writer, draft, 0) || !writer.endObject()) {
         return false;
     }

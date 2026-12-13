@@ -23,7 +23,7 @@
 
 #include "screens/passageIntervals.h"
 #include "screens/catalogLayout.h"
-#include "utilities/duration.h"
+#include "services/gameplay.h"
 
 #include <MSP4021.h>
 #include <algorithm>
@@ -32,12 +32,15 @@
 namespace {
     using namespace screens::catalogLayout;
 
-    void drawTime(ST7796S::MSP4021& tft, int x, int y, const std::vector<unsigned long>& values, std::size_t index) {
-        char text[32] = "--";
-        if (index < values.size()) {
-            utilities::duration::format(text, sizeof(text), values[index], "", false);
-        }
-        tft.textCenterRight(x, y, 108, 27, text);
+    constexpr int NUMBER_X = LIST_TEXT_X;
+    constexpr int NUMBER_WIDTH = 64;
+    constexpr int ALL_HITS_RIGHT = 258;
+    constexpr int ALL_HITS_HEADING_WIDTH = 142;
+    constexpr int FIRST_HITS_HEADING_WIDTH = 156;
+
+    void drawTime(ST7796S::MSP4021& tft, int right, int y, const std::vector<unsigned long>& values, std::size_t index) {
+        const bool available = index < values.size();
+        drawTimeColumn(tft, right, y, available ? values[index] : 0, available);
     }
 }
 
@@ -49,33 +52,34 @@ void screens::passageIntervals::draw(ST7796S::MSP4021& tft, const char* subtitle
                                      const services::gameplay::PassageResult* passage, std::size_t page,
                                      bool fullRedraw) {
     if (fullRedraw) {
-        drawFrame(tft, "Round intervals", subtitle, "Back");
-        tft.textCenterLeft(40, 79, 64, 28, "#");
-        tft.textCenterRight(116, 79, 142, 28,
-                            passage && passage->intervalsTruncated ? "All hits (partial)" : "All hits");
-        tft.textCenterRight(284, 79, 156, 28, "First hits");
-        if (passage) {
-            char summary[48];
-            utilities::duration::format(summary, sizeof(summary), passage->totalMs, "Round time: ");
-            tft.textCenterLeft(24, 298, 432, 22, summary);
-        }
+        char heading[80];
+        if (subtitle) { std::snprintf(heading, sizeof(heading), "%s | Seconds", subtitle); }
+        drawFrame(tft, "Round intervals", subtitle ? heading : nullptr, "Back");
+        tft.textCenterLeft(NUMBER_X, RESULT_HEADING_Y, NUMBER_WIDTH, RESULT_HEADING_HEIGHT, "#");
+        drawTimeHeading(tft, ALL_HITS_RIGHT,
+                        passage && passage->intervalsTruncated ? "All hits (partial)" : "All hits",
+                        ALL_HITS_HEADING_WIDTH);
+        drawTimeHeading(tft, LIST_TEXT_RIGHT, "First hits", FIRST_HITS_HEADING_WIDTH);
+        if (passage) { drawTimeSummary(tft, passage->totalMs, "Round time: "); }
     } else {
         clearResultRows(tft);
     }
 
     const auto entries = count(passage);
-    const auto first = page * ROWS;
-    for (std::size_t row = 0; row < ROWS && first + row < entries; ++row) {
+    const auto first = firstEntryIndex(page);
+    const auto rows = visibleRows(first, entries);
+    for (std::size_t row = 0; row < rows; ++row) {
         const auto index = first + row;
         const int y = rowY(row, RESULT_ROW_Y, RESULT_ROW_HEIGHT);
         char number[24];
         std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(index + 1));
-        tft.textCenterLeft(40, y, 64, 27, number);
-        drawTime(tft, 150, y, passage->intervalsMs, index);
-        drawTime(tft, 332, y, passage->distinctIntervalsMs, index);
+        tft.textCenterLeft(NUMBER_X, y, NUMBER_WIDTH, RESULT_ROW_TEXT_HEIGHT, number);
+        drawTime(tft, ALL_HITS_RIGHT, y, passage->intervalsMs, index);
+        drawTime(tft, LIST_TEXT_RIGHT, y, passage->distinctIntervalsMs, index);
     }
     if (entries == 0) {
-        tft.textCenterLeft(40, RESULT_ROW_Y, 400, 27, passage ? "No intervals recorded" : "Passage unavailable");
+        tft.textCenterLeft(LIST_TEXT_X, RESULT_ROW_Y, LIST_TEXT_WIDTH, RESULT_ROW_TEXT_HEIGHT,
+                           passage ? "No intervals recorded" : "Passage unavailable");
     }
     drawNavigation(tft, page, entries);
 }

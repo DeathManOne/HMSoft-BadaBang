@@ -35,6 +35,7 @@ namespace screens {
         HitCounts previousHits{};
         bool previousConnected = false;
         unsigned previousRearming = 0;
+        static bool hasHits(const HitCounts& counts) { return counts != HitCounts{}; }
 
     public:
         /** @brief Navigation result or request to connect or reset the test. */

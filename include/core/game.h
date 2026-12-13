@@ -23,29 +23,16 @@
 
 #pragma once
 
-#include <Arduino.h>
 #include <map>
 #include <vector>
 
 /** @brief Stores target state and per-player attempt histories for game modes. */
 class game {
+    private:
+        std::map<int, bool> targets;
+        std::vector<std::vector<int>> playerTargets;
     protected:
-        std::map<int, bool> *_TARGETS;
-        std::vector<std::vector<int>> *_PLAYERS_TARGETS;
-        /**
-         * @brief Updates the hit flag for a configured target.
-         * @param number One-based target number.
-         * @param touched New hit flag.
-         */
-        void changeTargetValue(int number, bool touched = false);
-        /**
-         * @brief Appends an attempt to an existing player history.
-         * @param playerPosition Zero-based player index.
-         * @param number One-based target number recorded for the hit.
-         */
-        void addPlayerTarget(int playerPosition, int number);
-        /** @brief Appends an empty player history. */
-        void addPlayersTargets();
+        bool hasTarget(int number) const;
     public:
         /**
          * @brief Creates a game with target numbers starting at one.
@@ -72,7 +59,7 @@ class game {
          * @param playerPosition Zero-based index of an existing player history.
          * @param number One-based configured target number.
          */
-        virtual void targetTouched(int playerPosition, int number);
+        virtual bool targetTouched(int playerPosition, int number);
         /** @return The required target number, or zero when no single target is required. */
         virtual int nextTarget(int) const { return 0; }
 };

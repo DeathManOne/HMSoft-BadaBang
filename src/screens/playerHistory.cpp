@@ -22,6 +22,7 @@
  */
 
 #include "screens/playerHistory.h"
+#include "database/players.h"
 #include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
 #include "screens/passageIntervals.h"
@@ -33,6 +34,11 @@
 
 namespace {
     using namespace screens::catalogLayout;
+
+    void formatPassageLabel(char* buffer, std::size_t size, const database::games::ArchivedPassage& entry) {
+        std::snprintf(buffer, size, "Game %u | Round %llu", entry.gameNumber,
+                      static_cast<unsigned long long>(entry.round));
+    }
 }
 
 void screens::PlayerHistory::open(const database::players::Player& player) {
@@ -45,36 +51,36 @@ void screens::PlayerHistory::open(const database::players::Player& player) {
     available = services::storage::playerHistory(player.id, entries);
 }
 
+const services::gameplay::PassageResult* screens::PlayerHistory::selectedIntervals() const {
+    return passageAvailable ? &intervals : nullptr;
+}
+
 void screens::PlayerHistory::draw(ST7796S::MSP4021& tft, bool fullRedraw) {
     if (!fullRedraw && !pageDirty) { return; }
     pageDirty = false;
     if (showingPassage) {
         const auto& entry = entries[selectedPassage];
         char subtitle[80];
-        std::snprintf(subtitle, sizeof(subtitle), "Game %u | Round %llu | Seconds", entry.gameNumber,
-                      static_cast<unsigned long long>(entry.round));
-        passageIntervals::draw(tft, subtitle, passageAvailable ? &intervals : nullptr, intervalPage, fullRedraw);
+        formatPassageLabel(subtitle, sizeof(subtitle), entry);
+        passageIntervals::draw(tft, subtitle, selectedIntervals(), intervalPage, fullRedraw);
         return;
     }
 
     if (fullRedraw) {
-        drawFrame(tft, "Player history", nullptr, "Back");
-        auto label = name;
-        screens::catalogLayout::fitText(tft, label, 432);
-        drawPrompt(tft, label.c_str());
+        drawFrame(tft, "Player history", name.c_str(), "Back");
     } else {
         clearList(tft);
     }
 
     if (entries.empty()) {
-        tft.textCenterLeft(40, 90, 400, 36, available ? "No archived passages" : "History unavailable");
+        drawEmptyListMessage(tft, available ? "No archived passages" : "History unavailable");
     }
-    const auto first = page * ROWS;
-    for (std::size_t row = 0; row < ROWS && first + row < entries.size(); ++row) {
+    const auto first = firstEntryIndex(page);
+    const auto rows = visibleRows(first, entries.size());
+    for (std::size_t row = 0; row < rows; ++row) {
         const auto& entry = entries[first + row];
         char passage[64];
-        std::snprintf(passage, sizeof(passage), "Game %u | Round %llu", entry.gameNumber,
-                      static_cast<unsigned long long>(entry.round));
+        formatPassageLabel(passage, sizeof(passage), entry);
         char time[40];
         utilities::duration::format(time, sizeof(time), entry.totalMs);
         drawRow(tft, row, passage, time);
@@ -89,22 +95,21 @@ screens::PlayerHistory::Action screens::PlayerHistory::handleTouch(int x, int y)
         intervals = {};
         return Action::ViewChanged;
     }
-    const auto row = rowAt(x, y);
-    if (!showingPassage && row < ROWS) {
-        const auto index = page * ROWS + row;
-        if (index >= entries.size()) { return Action::None; }
-        selectedPassage = index;
-        showingPassage = true;
-        intervalPage = 0;
-        passageAvailable = services::storage::passageDetails(playerId, entries[index], intervals);
-        return Action::ViewChanged;
-    }
-    if (!isBottomButtonRow(y)) { return Action::None; }
     auto& currentPage = showingPassage ? intervalPage : page;
     const auto count = showingPassage
-        ? passageIntervals::count(passageAvailable ? &intervals : nullptr)
+        ? passageIntervals::count(selectedIntervals())
         : entries.size();
-    if (changePageAt(x, currentPage, count)) {
+    if (!showingPassage) {
+        const auto index = entryAt(x, y, currentPage, count);
+        if (index < count) {
+            selectedPassage = index;
+            showingPassage = true;
+            intervalPage = 0;
+            passageAvailable = services::storage::passageDetails(playerId, entries[index], intervals);
+            return Action::ViewChanged;
+        }
+    }
+    if (changePageAt(x, y, currentPage, count)) {
         pageDirty = true;
         return Action::PageChanged;
     }

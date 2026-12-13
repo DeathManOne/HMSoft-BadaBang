@@ -26,11 +26,18 @@
 #include "database/players.h"
 #include "database/games.h"
 #include "database/weapons.h"
+#include "services/gameplay.h"
+
 #include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
 
 namespace services::storage {
+    constexpr std::size_t BYTES_PER_KIB = 1024U;
+    constexpr unsigned MAX_GAME_FILE_KIB = 64U;
     /** @brief Maximum size of the game archive in bytes. */
-    constexpr std::size_t MAX_GAME_FILE_BYTES = 64U * 1024U;
+    constexpr std::size_t MAX_GAME_FILE_BYTES = MAX_GAME_FILE_KIB * BYTES_PER_KIB;
 
     /** @brief Mount and player roster status. A mounted card can have a missing or invalid roster. */
     enum class Status { Unavailable, MissingPlayers, InvalidPlayers, PlayersLoaded };
@@ -39,6 +46,7 @@ namespace services::storage {
     void begin();
     /** @return The current card and roster status. */
     Status status();
+    bool isMounted();
     /** @return The cached roster sorted by last name, then first name. */
     const std::vector<database::players::Player>& players();
     /** @return A revision that changes on remount and successful roster or player counter updates. */
@@ -117,16 +125,12 @@ namespace services::storage {
      * @return True when the counter was saved or the game has no selection.
      */
     bool countWeaponRound(const gameplay::WeaponSelection& weapon);
-    /** @return True when the card is mounted and any required catalogue backup can be restored. */
-    bool canAddWeapon();
     /**
      * @brief Adds a catalogue entry with a zero round counter.
-     * @param name Entry name.
-     * @param maxShots Configured count, or zero to omit it.
-     * @param energyMilliJoules Energy in millijoules, or zero to omit it.
+     * @param draft Editable values for the new entry.
      * @return True when the entry was saved.
      */
-    bool addWeapon(const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules);
+    bool addWeapon(const database::weapons::Draft& draft);
     /**
      * @brief Removes a catalogue entry if its index and name still match.
      * @param index Zero-based catalogue index.
@@ -138,13 +142,11 @@ namespace services::storage {
      * @brief Updates a catalogue entry while preserving its round counter.
      * @param index Zero-based catalogue index.
      * @param expectedName Name read before editing.
-     * @param name Replacement name.
-     * @param maxShots Replacement count, or zero to leave it unspecified.
-     * @param energyMilliJoules Replacement energy in millijoules, or zero to leave it unspecified.
+     * @param draft Replacement editable values.
      * @return True when the updated catalogue was saved.
      */
     bool updateWeapon(std::size_t index, const std::string& expectedName,
-                      const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules);
+                      const database::weapons::Draft& draft);
     /** @return True when an empty weapon catalogue was saved. */
     bool clearWeapons();
     /** @return True when all players were removed or the roster was absent. Previously allocated IDs remain reserved. */
@@ -157,7 +159,7 @@ namespace services::storage {
      * @param backupBytes Size reported for the backup.
      * @return False when the card is unavailable. A missing file can report a size of zero.
      */
-    bool gameHistorySizes(std::size_t& archiveBytes, std::size_t& backupBytes);
+    bool gameHistorySizes(std::size_t& archiveBytes, std::size_t* backupBytes = nullptr);
     /** @brief Outcome of a statistics reset, including the first stage that failed. */
     enum class ClearStatisticsResult {
         Cleared, Unavailable, InvalidCatalog, PlayersFailed, WeaponsFailed, HistoryFailed, CleanupFailed

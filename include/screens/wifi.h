@@ -23,10 +23,10 @@
 
 #pragma once
 
-#include "services/wifi.h"
 #include <string>
 
 namespace ST7796S { class MSP4021; }
+namespace services::wifi { enum class Status; }
 
 namespace screens {
     /** @brief Displays Wi-Fi setup and edits network details using the MSP4021 keyboard. */

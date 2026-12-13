@@ -24,10 +24,10 @@
 #include "screens/players.h"
 #include "screens/catalogLayout.h"
 #include "screens/headerButton.h"
+#include "services/storage.h"
 
 #include <MSP4021.h>
 #include <algorithm>
-#include <cstdio>
 
 namespace {
     using namespace screens::catalogLayout;
@@ -43,19 +43,14 @@ void screens::Players::draw(ST7796S::MSP4021& tft, services::storage::Status sto
     }
 
     const bool listChanged = rosterChanged || playersPage != previousPage;
+    const bool redrawList = fullRedraw || listChanged;
     const bool modeChanged = deleting != previousDeleting;
     const char* prompt = deleting ? "Select a player" : nullptr;
-    if (fullRedraw) {
-        drawFrame(tft, "Players and stats", prompt, "Home");
-    } else {
-        if (listChanged) { clearList(tft); }
-        if (modeChanged) { drawPrompt(tft, prompt); }
-    }
-    if (fullRedraw || listChanged) { drawEntries(tft, storageStatus); }
-    if (fullRedraw || listChanged || modeChanged) {
+    refreshCatalogFrame(tft, "Players and stats", prompt, fullRedraw, listChanged, modeChanged);
+    if (redrawList) { drawEntries(tft, storageStatus); }
+    if (redrawList || modeChanged) {
         const auto count = services::storage::players().size();
-        drawButtons(tft, services::storage::canAddPlayer(), count != 0, deleting,
-                    hasPreviousPage(playersPage), hasNextPage(playersPage, count));
+        drawButtons(tft, services::storage::canAddPlayer(), deleting, playersPage, count);
     }
     previousPage = playersPage;
     previousDeleting = deleting;
@@ -63,7 +58,7 @@ void screens::Players::draw(ST7796S::MSP4021& tft, services::storage::Status sto
 
 void screens::Players::drawEntries(ST7796S::MSP4021& tft, services::storage::Status storageStatus) const {
     const auto& roster = services::storage::players();
-    const size_t first = playersPage * ROWS;
+    const size_t first = firstEntryIndex(playersPage);
     if (roster.empty()) {
         const char* status = "SD card unavailable";
         if (storageStatus == services::storage::Status::MissingPlayers) {
@@ -73,14 +68,13 @@ void screens::Players::drawEntries(ST7796S::MSP4021& tft, services::storage::Sta
         } else if (storageStatus == services::storage::Status::PlayersLoaded) {
             status = "No players registered";
         }
-        tft.textCenterLeft(40, 90, 400, 36, status);
+        drawEmptyListMessage(tft, status);
     }
-    for (size_t row = 0; row < ROWS && first + row < roster.size(); ++row) {
+    const auto rows = visibleRows(first, roster.size());
+    for (size_t row = 0; row < rows; ++row) {
         const auto& player = roster[first + row];
         char details[48];
-        std::snprintf(details, sizeof(details), "%llu round%s",
-                      static_cast<unsigned long long>(player.countGamePlayed),
-                      player.countGamePlayed == 1 ? "" : "s");
+        formatCount(details, sizeof(details), player.countGamePlayed, "round");
         drawRow(tft, row, database::players::displayName(player), details);
     }
 }
@@ -91,25 +85,18 @@ screens::Players::Action screens::Players::handleTouch(int x, int y) {
         return Action::Home;
     }
     const auto count = services::storage::players().size();
-    const auto row = rowAt(x, y);
-    if (row < ROWS) {
-        playerIndex = playersPage * ROWS + row;
-        if (playerIndex < count) {
-            if (!deleting) { return Action::PlayerStats; }
-            deleting = false;
-            return Action::RemovePlayer;
-        }
+    const auto index = entryAt(x, y, playersPage, count);
+    if (index < count) {
+        playerIndex = index;
+        if (!deleting) { return Action::PlayerStats; }
+        deleting = false;
+        return Action::RemovePlayer;
     }
-    if (!isBottomButtonRow(y)) { return Action::None; }
-    if (x >= ADD_X && x < ADD_X + ADD_W && services::storage::canAddPlayer()) {
+    if (ADD_BUTTON.contains(x, y) && services::storage::canAddPlayer()) {
         deleting = false;
         return Action::AddPlayer;
     }
-    if (x >= REMOVE_X && x < REMOVE_X + REMOVE_W && count != 0) {
-        deleting = !deleting;
-        return Action::PlayersPageChanged;
-    }
-    if (changePageAt(x, playersPage, count)) {
+    if (changeCatalogAt(x, y, playersPage, count, deleting)) {
         return Action::PlayersPageChanged;
     }
     return Action::None;

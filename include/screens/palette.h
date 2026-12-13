@@ -24,12 +24,13 @@
 #pragma once
 
 #include <cstdint>
-#include <MSP4021.h>
+
+namespace ST7796S { class MSP4021; }
 
 namespace screens::palette {
-    inline uint16_t background(ST7796S::MSP4021& tft) { return tft.rgb(17, 26, 38); }
-    inline uint16_t tile(ST7796S::MSP4021& tft) { return tft.rgb(40, 54, 72); }
-    inline uint16_t text(ST7796S::MSP4021& tft) { return tft.rgb(245, 248, 252); }
-    inline uint16_t accent(ST7796S::MSP4021& tft) { return tft.rgb(0, 112, 99); }
-    inline uint16_t destructive(ST7796S::MSP4021& tft) { return tft.rgb(143, 57, 48); }
+    uint16_t background(ST7796S::MSP4021& tft);
+    uint16_t tile(ST7796S::MSP4021& tft);
+    uint16_t text(ST7796S::MSP4021& tft);
+    uint16_t accent(ST7796S::MSP4021& tft);
+    uint16_t destructive(ST7796S::MSP4021& tft);
 }

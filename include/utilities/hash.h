@@ -23,24 +23,14 @@
 
 #pragma once
 
+#include "utilities/hashSizes.h"
+
 #include <cstddef>
 #include <cstdint>
 
 #include <mbedtls/sha256.h>
 
 namespace utilities::hash {
-    /**
-     * Size of a SHA-256 digest in bytes.
-     */
-    constexpr size_t SHA256_DIGEST_SIZE = 32;
-
-    constexpr size_t SHA256_HEX_LENGTH = SHA256_DIGEST_SIZE * 2;
-
-    /**
-     * Size of a null-terminated SHA-256 hexadecimal string.
-     */
-    constexpr size_t SHA256_TEXT_SIZE = SHA256_HEX_LENGTH + 1;
-
     /**
      * Checks whether a string is a valid SHA-256 hash.
      * @param value SHA-256 hash as a null-terminated hexadecimal string.

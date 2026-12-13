@@ -52,8 +52,9 @@ namespace screens {
          * @param x Horizontal touch coordinate in pixels.
          * @param y Vertical touch coordinate in pixels.
          * @param connected Whether the BLE link is active.
+         * @param autoConnectPending Whether automatic BLE connection is pending.
          * @return The action for the touched control, or Action::None outside the controls.
          */
-        Action handleTouch(int x, int y, bool connected) const;
+        Action handleTouch(int x, int y, bool connected, bool autoConnectPending) const;
     };
 }

@@ -24,8 +24,30 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <string>
 
 namespace utilities::text {
+    constexpr bool isDecimalDigit(char value) {
+        return value >= '0' && value <= '9';
+    }
+
+    constexpr char hexDigit(unsigned value, bool uppercase = false) {
+        return value < 10 ? static_cast<char>('0' + value)
+             : value < 16 ? static_cast<char>((uppercase ? 'A' : 'a') + value - 10)
+             : '\0';
+    }
+
+    inline int hexDigitValue(char digit) {
+        if (isDecimalDigit(digit)) { return digit - '0'; }
+        if (digit >= 'A' && digit <= 'F') { return digit - 'A' + 10; }
+        if (digit >= 'a' && digit <= 'f') { return digit - 'a' + 10; }
+        return -1;
+    }
+
+    bool parseUnsigned(const char* begin, const char* end, uint64_t& value);
+    std::size_t utf8PrefixSize(const std::string& value, std::size_t maxBytes);
+
     /**
      * @brief Copies a null-terminated string into a fixed-size buffer.
      *

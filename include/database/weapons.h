@@ -23,13 +23,26 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace database::weapons {
+    constexpr std::size_t MAX_NAME_BYTES = 95;
+    constexpr uint8_t ENERGY_DECIMALS = 3;
     constexpr char CATALOG_KEY[] = "weapons";
     constexpr char EMPTY_CATALOG[] = "{\"weapons\":[]}";
+
+    constexpr bool hasConfiguredValue(uint64_t value) {
+        return value != 0;
+    }
+
+    struct Draft {
+        std::string name;
+        uint64_t maxShots = 0;
+        uint32_t energyMilliJoules = 0;
+    };
 
     /** @brief A weapon catalogue entry loaded from JSON. */
     struct Weapon {
@@ -56,15 +69,16 @@ namespace database::weapons {
      * @return A decimal value in joules with up to three fractional digits and no unit suffix.
      */
     std::string formatEnergy(uint32_t milliJoules);
+    bool parseEnergy(const std::string& text, uint32_t& result);
+    bool parseMaxShots(const std::string& text, uint64_t& result);
+    bool isValidName(const std::string& name);
     /**
      * @brief Appends an entry with a zero round counter.
      * @param content Catalogue JSON to update.
-     * @param name Entry name, up to 95 UTF-8 bytes.
-     * @param maxShots Configured count, or zero to omit it.
-     * @param energyMilliJoules Energy in millijoules, or zero to omit it.
+     * @param draft Editable values for the new entry.
      * @return True when the entry was appended.
      */
-    bool append(std::string& content, const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules);
+    bool append(std::string& content, const Draft& draft);
     /**
      * @brief Removes an entry when its index and name both match.
      * @param content Catalogue JSON to update.
@@ -78,13 +92,11 @@ namespace database::weapons {
      * @param content Catalogue JSON to update.
      * @param index Zero-based index in file order.
      * @param expectedName Name read before editing.
-     * @param name Replacement name, up to 95 UTF-8 bytes.
-     * @param maxShots Replacement count, or zero to leave it unspecified.
-     * @param energyMilliJoules Replacement energy in millijoules, or zero to leave it unspecified.
+     * @param draft Replacement editable values.
      * @return True when the matching entry was updated.
      */
     bool update(std::string& content, std::size_t index, const std::string& expectedName,
-                const std::string& name, uint64_t maxShots, uint32_t energyMilliJoules);
+                const Draft& draft);
     /**
      * @brief Adds one to the round counter, starting an absent counter at one.
      * @param content Catalogue JSON to update.

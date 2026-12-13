@@ -22,6 +22,7 @@
  */
 
 #include "services/display.h"
+#include "screens/catalogLayout.h"
 #include "screens/main.h"
 #include "screens/bluetooth.h"
 #include "screens/home.h"
@@ -36,12 +37,17 @@
 #include "screens/removeEntry.h"
 #include "screens/targetTest.h"
 #include "screens/wifi.h"
+#include "services/bluetooth.h"
+#include "services/gameplay.h"
 #include "services/settings.h"
+#include "services/storage.h"
 #include "services/update.h"
+#include "services/wifi.h"
 
 #include <MSP4021.h>
 #include <algorithm>
 #include <cstdio>
+#include <esp32-hal.h>
 #include <vector>
 
 namespace displayService = services::display;
@@ -91,11 +97,10 @@ namespace {
     screens::PlayerEditor playerEditor;
     Page editorReturnPage = Page::Players;
     uint64_t statsPlayerId = 0;
-    bool editingExistingWeapon = false;
     screens::RemoveEntry removeEntryScreen;
     Page removeReturnPage = Page::Players;
-    enum class ClearAction { Entry, Weapons, Players, History, Statistics };
-    ClearAction clearAction = ClearAction::Entry;
+    enum class ClearAction { Player, Weapon, Weapons, Players, History, Statistics };
+    ClearAction clearAction = ClearAction::Player;
     const char* clearSuccessLabel = nullptr;
     uint64_t removedPlayerId = 0;
     std::size_t removedWeaponIndex = 0;
@@ -115,12 +120,16 @@ namespace {
     size_t peerIndex = 0;
     const char* bluetoothStatus = nullptr;
 
+    void showPage(Page page) {
+        activePage = page;
+        displayService::invalidate();
+    }
+
     void startFirmwareCheck() {
         checkFirmwareAfterWifi = false;
-        activePage = Page::Settings;
         settingsScreen.setDataStatus(nullptr);
         firmware::check();
-        displayService::invalidate();
+        showPage(Page::Settings);
     }
 
     bool canIncreasePlayerCount() {
@@ -132,76 +141,122 @@ namespace {
         return services::gameplay::canConfigure(selectedRounds + 1, selectedPlayerCount);
     }
 
-    const database::players::Player* selectedRosterPlayer() {
+    const database::players::Player* rosterPlayerForOption(std::size_t option) {
         const auto& roster = services::storage::players();
-        return selectedPlayer != 0 && selectedPlayer <= roster.size() ? &roster[selectedPlayer - 1] : nullptr;
+        return option != 0 && option <= roster.size() ? &roster[option - 1] : nullptr;
+    }
+
+    std::size_t firstPlayerOption() {
+        return selectedPlayerCount > 1 ? 1U : 0U;
+    }
+
+    std::size_t playerOptionCount(std::size_t rosterSize) {
+        return rosterSize + (firstPlayerOption() == 0 ? 1U : 0U);
     }
 
     void resetPlayerSelection() {
+        const auto available = static_cast<unsigned>(services::storage::players().size());
+        selectedPlayerCount = std::min(selectedPlayerCount, std::max(1U, available));
         pickedPlayers.clear();
-        selectedPlayer = selectedPlayerCount > 1 ? 1 : 0;
+        selectedPlayer = firstPlayerOption();
+        selectionRosterRevision = services::storage::playersRevision();
     }
 
-    std::string gameWeaponName() {
-        return selectedGameWeapon == 0 ? std::string{} : gameWeapons[selectedGameWeapon - 1].name;
+    const database::weapons::Weapon* gameWeaponForOption(std::size_t option) {
+        return option != 0 && option <= gameWeapons.size() ? &gameWeapons[option - 1] : nullptr;
+    }
+
+    services::gameplay::WeaponSelection gameWeaponSelection() {
+        services::gameplay::WeaponSelection weapon;
+        if (const auto* selected = gameWeaponForOption(selectedGameWeapon)) {
+            weapon.index = selectedGameWeapon - 1;
+            weapon.name = selected->name;
+            weapon.catalogRevision = gameWeaponsRevision;
+        }
+        return weapon;
+    }
+
+    std::size_t adjacentOption(std::size_t current, std::size_t first, std::size_t last, bool backwards) {
+        if (backwards) { return current <= first ? last : current - 1; }
+        return current >= last ? first : current + 1;
+    }
+
+    bool isPlayerOptionPicked(std::size_t option) {
+        return std::find(pickedPlayers.begin(), pickedPlayers.end(), option) != pickedPlayers.end();
     }
 
     void selectAdjacentPlayer(bool backwards) {
         const size_t count = services::storage::players().size();
         if (count == 0) { return; }
-        const size_t first = selectedPlayerCount > 1 ? 1 : 0;
-        do {
-            if (backwards) {
-                selectedPlayer = selectedPlayer <= first ? count : selectedPlayer - 1;
-            } else {
-                selectedPlayer = selectedPlayer >= count ? first : selectedPlayer + 1;
+        const auto first = firstPlayerOption();
+        auto candidate = selectedPlayer;
+        const auto optionCount = playerOptionCount(count);
+        for (std::size_t visited = 0; visited < optionCount; ++visited) {
+            candidate = adjacentOption(candidate, first, count, backwards);
+            if (!isPlayerOptionPicked(candidate)) {
+                selectedPlayer = candidate;
+                return;
             }
-        } while (std::find(pickedPlayers.begin(), pickedPlayers.end(), selectedPlayer) != pickedPlayers.end());
+        }
     }
 
     displayService::TouchAction requestBluetoothScan() {
         using displayService::TouchAction;
-        if (bluetooth::reconnectPending()) { return TouchAction::None; }
-        bluetoothReturnPage = activePage;
-        activePage = Page::Bluetooth;
+        if (activePage != Page::Bluetooth) {
+            if (bluetooth::reconnectPending()) { return TouchAction::None; }
+            bluetoothReturnPage = activePage;
+            bluetoothStatus = nullptr;
+            showPage(Page::Bluetooth);
+        }
         peerIndex = 0;
-        bluetoothStatus = nullptr;
         return TouchAction::Scan;
     }
 
-    void refreshArchiveUsage() {
+    constexpr char SD_UNAVAILABLE[] = "SD card unavailable";
+
+    void refreshSettingsData() {
+        settingsScreen.setDataStatus(nullptr);
         std::size_t archiveBytes = 0;
-        std::size_t backupBytes = 0;
-        char status[48] = "SD card unavailable";
-        if (services::storage::gameHistorySizes(archiveBytes, backupBytes)) {
-            std::snprintf(status, sizeof(status), "Archive %.1f / %u KiB", archiveBytes / 1024.0,
-                          static_cast<unsigned>(services::storage::MAX_GAME_FILE_BYTES / 1024U));
+        char status[48] = {};
+        if (services::storage::gameHistorySizes(archiveBytes)) {
+            std::snprintf(status, sizeof(status), "Archive %.1f / %u KiB",
+                          static_cast<double>(archiveBytes) / services::storage::BYTES_PER_KIB,
+                          services::storage::MAX_GAME_FILE_KIB);
         }
         settingsScreen.setArchiveUsage(status);
     }
 
-    void confirmClear(const char* label, ClearAction action, const char* successLabel, const char* description = "",
-                      Page returnPage = Page::Settings) {
+    void refreshResultView(bool viewChanged) {
+        if (viewChanged) { fullRedraw = true; }
+        displayService::invalidate();
+    }
+
+    void showEditor() {
+        editorReturnPage = activePage;
+        showPage(Page::PlayerEditor);
+    }
+
+    void confirmDeletion(const std::string& label, ClearAction action,
+                         const char* successLabel = nullptr, const char* description = "") {
         removeEntryScreen.open(label, description);
-        removeReturnPage = returnPage;
+        removeReturnPage = activePage;
         clearAction = action;
         clearSuccessLabel = successLabel;
-        if (returnPage == Page::Settings) { settingsScreen.setDataStatus(nullptr); }
-        activePage = Page::RemoveEntry;
-        displayService::invalidate();
+        if (removeReturnPage == Page::Settings) { settingsScreen.setDataStatus(nullptr); }
+        showPage(Page::RemoveEntry);
     }
 
     const char* clearSelectedEntry() {
         namespace storage = services::storage;
+        constexpr char const* failure = "Could not delete";
         switch (clearAction) {
-            case ClearAction::Entry:
-                if (removeReturnPage == Page::Weapons) {
-                    return storage::removeWeapon(removedWeaponIndex, removedWeaponName) ? nullptr : "Could not delete";
-                }
-                return storage::removePlayer(removedPlayerId) ? nullptr : "Could not delete";
-            case ClearAction::Weapons: return storage::clearWeapons() ? nullptr : "Could not delete";
-            case ClearAction::Players: return storage::clearPlayers() ? nullptr : "Could not delete";
-            case ClearAction::History: return storage::clearGameHistory() ? nullptr : "Could not delete";
+            case ClearAction::Weapon:
+                return storage::removeWeapon(removedWeaponIndex, removedWeaponName) ? nullptr : failure;
+            case ClearAction::Player:
+                return storage::removePlayer(removedPlayerId) ? nullptr : failure;
+            case ClearAction::Weapons: return storage::clearWeapons() ? nullptr : failure;
+            case ClearAction::Players: return storage::clearPlayers() ? nullptr : failure;
+            case ClearAction::History: return storage::clearGameHistory() ? nullptr : failure;
             case ClearAction::Statistics:
                 switch (storage::clearStatistics()) {
                     case storage::ClearStatisticsResult::Cleared: return nullptr;
@@ -215,7 +270,7 @@ namespace {
                 }
                 break;
         }
-        return "Could not delete";
+        return failure;
     }
 
     const database::players::Player* statsPlayer() {
@@ -287,8 +342,7 @@ void displayService::invalidate() {
 }
 
 void displayService::showGame() {
-    activePage = Page::Game;
-    invalidate();
+    showPage(Page::Game);
 }
 
 void displayService::recordTargetTestHit(int target) {
@@ -298,10 +352,14 @@ void displayService::recordTargetTestHit(int target) {
 void displayService::update(const gameplay::Snapshot& state, bool connected, bool running) {
     if (tft == nullptr) { return; }
     const auto connection = wifi::poll();
-    if (connection != wifiStatus && activePage == Page::Wifi) { invalidate(); }
+    const bool wifiStatusChanged = connection != wifiStatus;
     wifiStatus = connection;
-    if (activePage == Page::Wifi && checkFirmwareAfterWifi && wifi::isConnected(connection)) {
-        startFirmwareCheck();
+    if (activePage == Page::Wifi) {
+        if (checkFirmwareAfterWifi && wifi::isConnected(wifiStatus)) {
+            startFirmwareCheck();
+        } else if (wifiStatusChanged) {
+            invalidate();
+        }
     }
     const auto firmwareState = firmware::snapshot();
     if (firmwareState.status != firmwareStatus || firmwareState.progress != firmwareProgress) {
@@ -372,28 +430,23 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
         return;
     }
     if (activePage == Page::GameSelection) {
-        const unsigned revision = services::storage::playersRevision();
         const auto& roster = services::storage::players();
-        if (selectionRosterRevision != revision) {
-            const unsigned available = static_cast<unsigned>(roster.size());
-            selectedPlayerCount = std::min(selectedPlayerCount, std::max(1U, available));
+        if (selectionRosterRevision != services::storage::playersRevision()) {
             resetPlayerSelection();
-            selectionRosterRevision = revision;
         }
-        const auto* player = selectedRosterPlayer();
-        const bool canSelect = !roster.empty();
+        const auto* player = rosterPlayerForOption(selectedPlayer);
+        const bool canSelect = playerOptionCount(roster.size()) > pickedPlayers.size() + 1;
         const unsigned slot = static_cast<unsigned>(pickedPlayers.size()) + 1;
         std::string label = player != nullptr
             ? database::players::displayName(*player)
             : services::gameplay::GUEST_NAME;
-        if (player == nullptr && !canSelect) { label += " (no players registered)"; }
-        if (selectedPlayerCount > 1) {
-            label = "Player " + std::to_string(slot) + "/" + std::to_string(selectedPlayerCount) + ": " + label;
-        }
+        if (roster.empty()) { label += " (no players registered)"; }
+        static const std::string noWeapon;
+        const auto* weapon = gameWeaponForOption(selectedGameWeapon);
         gameSelection.draw(*tft, selectedRounds, selectedPlayerCount, slot,
-                           label, canSelect, roster.size() > 1,
-                           canIncreasePlayerCount(), canIncreaseRoundCount(),
-                           gameWeaponName(), !gameWeapons.empty(), redrawScreen, selectedMode);
+                           screens::catalogLayout::playerLabel(label, slot, selectedPlayerCount),
+                           canSelect, canIncreasePlayerCount(), canIncreaseRoundCount(),
+                           weapon ? weapon->name : noWeapon, !gameWeapons.empty(), redrawScreen, selectedMode);
         return;
     }
     if (activePage == Page::Wifi) {
@@ -401,7 +454,7 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
         return;
     }
     if (activePage == Page::Settings) {
-        const bool sdMounted = services::storage::status() != services::storage::Status::Unavailable;
+        const bool sdMounted = services::storage::isMounted();
         settingsScreen.draw(*tft, autoConnect, autoConnectSaveFailed, sdMounted, wifi::autoConnectEnabled(),
                             redrawScreen);
         return;
@@ -435,7 +488,7 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
         const auto& results = bluetooth::scanResults();
         if (peerIndex >= results.size()) { peerIndex = 0; }
         const auto* peer = results.empty() ? nullptr : &results[peerIndex];
-        bluetoothScreen.draw(*tft, peer, peerIndex + 1, results.size(), bluetoothStatus, redrawScreen);
+        bluetoothScreen.draw(*tft, peer, bluetoothSelection(), results.size(), bluetoothStatus, redrawScreen);
         return;
     }
     const char* connectionStatus = autoConnectPending ? "Connecting..." : running ? bluetoothStatus : nullptr;
@@ -459,38 +512,33 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (running) {
         if (activePage != Page::Game) { return TouchAction::None; }
         if (mainScreen.handleHomeTouch(x, y)) { return TouchAction::CancelGame; }
-        if (!screenConnected && mainScreen.handleTouch(x, y)) { return TouchAction::Reconnect; }
+        if (mainScreen.handleTouch(x, y)) { return TouchAction::Reconnect; }
         return TouchAction::None;
     }
     if (activePage == Page::Home) {
-        switch (homeScreen.handleTouch(x, y, screenConnected)) {
+        switch (homeScreen.handleTouch(x, y, screenConnected, autoConnectPending)) {
             case screens::Home::Action::Play:
                 resetPlayerSelection();
                 gameWeapons.clear();
                 services::storage::loadWeapons(gameWeapons);
                 gameWeaponsRevision = services::storage::weaponsRevision();
                 selectedGameWeapon = 0;
-                activePage = Page::GameSelection;
-                invalidate();
+                showPage(Page::GameSelection);
                 return TouchAction::None;
             case screens::Home::Action::Connect:
                 return requestBluetoothScan();
             case screens::Home::Action::Disconnect:
                 return TouchAction::Disconnect;
             case screens::Home::Action::Settings:
-                settingsScreen.setDataStatus(nullptr);
-                refreshArchiveUsage();
-                activePage = Page::Settings;
-                invalidate();
+                refreshSettingsData();
+                showPage(Page::Settings);
                 return TouchAction::None;
             case screens::Home::Action::Players:
-                activePage = Page::Players;
-                invalidate();
+                showPage(Page::Players);
                 return TouchAction::None;
             case screens::Home::Action::Weapons:
                 weaponsScreen.open();
-                activePage = Page::Weapons;
-                invalidate();
+                showPage(Page::Weapons);
                 return TouchAction::None;
             case screens::Home::Action::None:
                 return TouchAction::None;
@@ -499,34 +547,26 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::Players) {
         switch (playersScreen.handleTouch(x, y)) {
             case screens::Players::Action::Home:
-                activePage = Page::Home;
-                invalidate();
+                showPage(Page::Home);
                 break;
             case screens::Players::Action::PlayersPageChanged:
                 invalidate();
                 break;
             case screens::Players::Action::AddPlayer:
                 playerEditor.reset();
-                editorReturnPage = Page::Players;
-                activePage = Page::PlayerEditor;
-                invalidate();
+                showEditor();
                 break;
             case screens::Players::Action::PlayerStats: {
                 const auto& player = services::storage::players()[playersScreen.selectedPlayerIndex()];
                 statsPlayerId = player.id;
                 playerStatsScreen.open(player);
-                activePage = Page::PlayerStats;
-                invalidate();
+                showPage(Page::PlayerStats);
                 break;
             }
             case screens::Players::Action::RemovePlayer: {
                 const auto& player = services::storage::players()[playersScreen.selectedPlayerIndex()];
                 removedPlayerId = player.id;
-                removeEntryScreen.open(database::players::displayName(player));
-                clearAction = ClearAction::Entry;
-                removeReturnPage = Page::Players;
-                activePage = Page::RemoveEntry;
-                invalidate();
+                confirmDeletion(database::players::displayName(player), ClearAction::Player);
                 break;
             }
             case screens::Players::Action::None:
@@ -537,50 +577,34 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::Weapons) {
         const auto action = weaponsScreen.handleTouch(x, y);
         if (action == screens::Weapons::Action::Home) {
-            activePage = Page::Home;
-            invalidate();
+            showPage(Page::Home);
         } else if (action == screens::Weapons::Action::PageChanged) {
             invalidate();
         } else if (action == screens::Weapons::Action::Add) {
             playerEditor.reset(true);
-            editingExistingWeapon = false;
-            editorReturnPage = Page::Weapons;
-            activePage = Page::PlayerEditor;
-            invalidate();
+            showEditor();
         } else if (action == screens::Weapons::Action::Edit) {
-            playerEditor.editWeapon(weaponsScreen.selectedName(), weaponsScreen.selectedMaxShots(),
-                                    weaponsScreen.selectedEnergyMilliJoules());
-            editingExistingWeapon = true;
-            editorReturnPage = Page::Weapons;
-            activePage = Page::PlayerEditor;
-            invalidate();
+            playerEditor.editWeapon(weaponsScreen.selectedWeapon());
+            showEditor();
         } else if (action == screens::Weapons::Action::Remove) {
             removedWeaponIndex = weaponsScreen.selectedIndex();
-            removedWeaponName = weaponsScreen.selectedName();
-            removeEntryScreen.open(removedWeaponName);
-            clearAction = ClearAction::Entry;
-            removeReturnPage = Page::Weapons;
-            activePage = Page::RemoveEntry;
-            invalidate();
+            removedWeaponName = weaponsScreen.selectedWeapon().name;
+            confirmDeletion(removedWeaponName, ClearAction::Weapon);
         }
         return TouchAction::None;
     }
     if (activePage == Page::PlayerStats) {
         if (playerStatsScreen.wantsBack(x, y)) {
-            activePage = Page::Players;
-            invalidate();
+            showPage(Page::Players);
         } else if (playerStatsScreen.wantsEdit(x, y)) {
             if (const auto* player = statsPlayer()) {
                 playerEditor.editPlayer(*player);
-                editorReturnPage = Page::PlayerStats;
-                activePage = Page::PlayerEditor;
-                invalidate();
+                showEditor();
             }
         } else if (playerStatsScreen.wantsHistory(x, y)) {
             if (const auto* player = statsPlayer()) {
                 playerHistoryScreen.open(*player);
-                activePage = Page::PlayerHistory;
-                invalidate();
+                showPage(Page::PlayerHistory);
             }
         }
         return TouchAction::None;
@@ -588,27 +612,25 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::PlayerHistory) {
         const auto action = playerHistoryScreen.handleTouch(x, y);
         if (action == screens::PlayerHistory::Action::Back) {
-            activePage = Page::PlayerStats;
-            invalidate();
+            showPage(Page::PlayerStats);
         } else if (action != screens::PlayerHistory::Action::None) {
-            if (action == screens::PlayerHistory::Action::ViewChanged) { fullRedraw = true; }
-            invalidate();
+            refreshResultView(action == screens::PlayerHistory::Action::ViewChanged);
         }
         return TouchAction::None;
     }
     if (activePage == Page::PlayerEditor) {
         switch (playerEditor.handleTouch(*tft, x, y)) {
             case screens::PlayerEditor::Action::Back:
-                activePage = editorReturnPage;
-                invalidate();
+                showPage(editorReturnPage);
                 break;
             case screens::PlayerEditor::Action::Redraw:
                 invalidate();
                 break;
             case screens::PlayerEditor::Action::Save:
-                if (editorReturnPage == Page::PlayerStats) { return TouchAction::UpdatePlayer; }
-                if (editorReturnPage != Page::Weapons) { return TouchAction::SavePlayer; }
-                return editingExistingWeapon ? TouchAction::UpdateWeapon : TouchAction::SaveWeapon;
+                if (playerEditor.isWeapon()) {
+                    return playerEditor.isEditing() ? TouchAction::UpdateWeapon : TouchAction::SaveWeapon;
+                }
+                return playerEditor.isEditing() ? TouchAction::UpdatePlayer : TouchAction::SavePlayer;
             case screens::PlayerEditor::Action::None:
                 break;
         }
@@ -617,8 +639,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::RemoveEntry) {
         const auto action = removeEntryScreen.handleTouch(x, y);
         if (action == screens::RemoveEntry::Action::Cancel) {
-            activePage = removeReturnPage;
-            invalidate();
+            showPage(removeReturnPage);
         } else if (action == screens::RemoveEntry::Action::Confirm) {
             const char* error = clearSelectedEntry();
             if (!error) {
@@ -629,15 +650,14 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                         gameplay::configure(1, {});
                     }
                 }
-                activePage = removeReturnPage;
-                if (activePage == Page::GameResults) {
-                    invalidate();
+                showPage(removeReturnPage);
+                if (removeReturnPage == Page::GameResults) {
                     return TouchAction::RetryGameArchive;
                 }
             } else {
                 removeEntryScreen.showError(error);
+                invalidate();
             }
-            invalidate();
         }
         return TouchAction::None;
     }
@@ -645,16 +665,14 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         switch (wifiScreen.handleTouch(*tft, x, y, wifiStatus)) {
             case screens::Wifi::Action::Back:
                 checkFirmwareAfterWifi = false;
-                activePage = Page::Settings;
-                invalidate();
+                showPage(Page::Settings);
                 break;
             case screens::Wifi::Action::Redraw:
                 invalidate();
                 break;
             case screens::Wifi::Action::Connect:
-                if (wifiScreen.hasPasswordOverride() || !wifi::connectSaved(wifiScreen.network())) {
-                    wifi::connect(wifiScreen.network(), wifiScreen.passphrase());
-                }
+                wifi::connect(wifiScreen.network(),
+                              wifiScreen.hasPasswordOverride() ? wifiScreen.passphrase() : nullptr);
                 wifiScreen.clearPassword();
                 invalidate();
                 break;
@@ -671,12 +689,10 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::Settings) {
         switch (settingsScreen.handleTouch(x, y)) {
             case screens::Settings::Action::Home:
-                activePage = Page::Home;
-                invalidate();
+                showPage(Page::Home);
                 return TouchAction::None;
             case screens::Settings::Action::PageChanged:
-                settingsScreen.setDataStatus(nullptr);
-                refreshArchiveUsage();
+                refreshSettingsData();
                 invalidate();
                 return TouchAction::None;
             case screens::Settings::Action::ToggleAutoConnect:
@@ -687,28 +703,30 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 return TouchAction::RemountSd;
             case screens::Settings::Action::TestTargets:
                 targetTestScreen.reset();
-                activePage = Page::TargetTest;
-                invalidate();
+                showPage(Page::TargetTest);
                 return TouchAction::None;
             case screens::Settings::Action::ClearWeapons:
-                confirmClear("All weapons", ClearAction::Weapons, "All weapons deleted");
+                confirmDeletion("All weapons", ClearAction::Weapons, "All weapons deleted");
                 return TouchAction::None;
             case screens::Settings::Action::ClearPlayers:
-                confirmClear("All players", ClearAction::Players, "All players deleted");
+                confirmDeletion("All players", ClearAction::Players, "All players deleted");
                 return TouchAction::None;
             case screens::Settings::Action::ClearHistory: {
                 std::size_t archiveBytes = 0;
                 std::size_t backupBytes = 0;
-                char sizes[80] = "SD card unavailable";
-                if (services::storage::gameHistorySizes(archiveBytes, backupBytes)) {
+                char sizes[80];
+                const char* description = SD_UNAVAILABLE;
+                if (services::storage::gameHistorySizes(archiveBytes, &backupBytes)) {
                     std::snprintf(sizes, sizeof(sizes), "Archive %lu bytes | Backup %lu bytes",
                                   static_cast<unsigned long>(archiveBytes), static_cast<unsigned long>(backupBytes));
+                    description = sizes;
                 }
-                confirmClear("Game history and SD backup", ClearAction::History, "History cleared", sizes);
+                confirmDeletion("Game history and SD backup", ClearAction::History, "History cleared", description);
                 return TouchAction::None;
             }
             case screens::Settings::Action::ClearStats:
-                confirmClear("Game history and round counters", ClearAction::Statistics, "All statistics cleared");
+                confirmDeletion("Game history and round counters", ClearAction::Statistics,
+                                "All statistics cleared");
                 return TouchAction::None;
             case screens::Settings::Action::ToggleAutoWifi:
                 settingsScreen.setDataStatus(wifi::setAutoConnect(!wifi::autoConnectEnabled())
@@ -731,8 +749,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
             case screens::Settings::Action::ConfigureWifi:
                 settingsScreen.setDataStatus(nullptr);
                 wifiScreen.open(wifi::savedNetwork());
-                activePage = Page::Wifi;
-                invalidate();
+                showPage(Page::Wifi);
                 return TouchAction::None;
             case screens::Settings::Action::None:
                 return TouchAction::None;
@@ -741,8 +758,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::TargetTest) {
         switch (targetTestScreen.handleTouch(x, y, screenConnected)) {
             case screens::TargetTest::Action::Back:
-                activePage = Page::Settings;
-                invalidate();
+                showPage(Page::Settings);
                 return TouchAction::None;
             case screens::TargetTest::Action::Connect:
                 return requestBluetoothScan();
@@ -755,67 +771,58 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         }
     }
     if (activePage == Page::GameSelection) {
-        switch (gameSelection.handleTouch(x, y)) {
+        switch (const auto action = gameSelection.handleTouch(x, y)) {
             case screens::GameSelection::Action::Back:
                 if (pickedPlayers.empty()) {
-                    activePage = Page::Home;
+                    showPage(Page::Home);
                 } else {
                     selectedPlayer = pickedPlayers.back();
                     pickedPlayers.pop_back();
+                    invalidate();
                 }
-                invalidate();
                 break;
             case screens::GameSelection::Action::ChangeMode:
-                selectedMode = selectedMode == gameplay::Mode::FreeOrder ? gameplay::Mode::Ordered : gameplay::Mode::FreeOrder;
+                selectedMode = gameplay::nextMode(selectedMode);
                 invalidate();
                 break;
             case screens::GameSelection::Action::FewerRounds:
-                if (selectedRounds > 1) {
-                    --selectedRounds;
+            case screens::GameSelection::Action::MoreRounds: {
+                const bool increase = action == screens::GameSelection::Action::MoreRounds;
+                if (increase ? canIncreaseRoundCount() : selectedRounds > 1) {
+                    selectedRounds = increase ? selectedRounds + 1 : selectedRounds - 1;
                     invalidate();
                 }
                 break;
-            case screens::GameSelection::Action::MoreRounds:
-                if (canIncreaseRoundCount()) {
-                    ++selectedRounds;
-                    invalidate();
-                }
-                break;
+            }
             case screens::GameSelection::Action::FewerPlayers:
-                if (selectedPlayerCount > 1) {
-                    --selectedPlayerCount;
+            case screens::GameSelection::Action::MorePlayers: {
+                const bool increase = action == screens::GameSelection::Action::MorePlayers;
+                if (increase ? canIncreasePlayerCount() : selectedPlayerCount > 1) {
+                    selectedPlayerCount = increase ? selectedPlayerCount + 1 : selectedPlayerCount - 1;
                     resetPlayerSelection();
                     invalidate();
                 }
                 break;
-            case screens::GameSelection::Action::MorePlayers:
-                if (canIncreasePlayerCount()) {
-                    ++selectedPlayerCount;
-                    resetPlayerSelection();
-                    invalidate();
-                }
-                break;
+            }
             case screens::GameSelection::Action::PreviousPlayer:
-                selectAdjacentPlayer(true);
-                invalidate();
-                break;
             case screens::GameSelection::Action::NextPlayer:
-                selectAdjacentPlayer(false);
+                selectAdjacentPlayer(action == screens::GameSelection::Action::PreviousPlayer);
                 invalidate();
                 break;
             case screens::GameSelection::Action::PreviousWeapon:
-                if (!gameWeapons.empty()) {
-                    selectedGameWeapon = selectedGameWeapon == 0 ? gameWeapons.size() : selectedGameWeapon - 1;
-                    invalidate();
-                }
-                break;
             case screens::GameSelection::Action::NextWeapon:
                 if (!gameWeapons.empty()) {
-                    selectedGameWeapon = selectedGameWeapon == gameWeapons.size() ? 0 : selectedGameWeapon + 1;
+                    const bool backwards = action == screens::GameSelection::Action::PreviousWeapon;
+                    selectedGameWeapon = adjacentOption(selectedGameWeapon, 0, gameWeapons.size(), backwards);
                     invalidate();
                 }
                 break;
             case screens::GameSelection::Action::Continue: {
+                if (isPlayerOptionPicked(selectedPlayer)) {
+                    selectAdjacentPlayer(false);
+                    invalidate();
+                    break;
+                }
                 if (selectedPlayer != 0) { pickedPlayers.push_back(selectedPlayer); }
                 if (selectedPlayerCount > 1 && pickedPlayers.size() < selectedPlayerCount) {
                     selectAdjacentPlayer(false);
@@ -823,18 +830,17 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     break;
                 }
                 std::vector<gameplay::Participant> participants;
-                const auto& roster = services::storage::players();
-                for (const size_t index : pickedPlayers) {
-                    const auto& player = roster[index - 1];
-                    participants.push_back({player.id, database::players::displayName(player)});
+                for (const auto option : pickedPlayers) {
+                    const auto* player = rosterPlayerForOption(option);
+                    if (!player) { break; }
+                    participants.push_back({player->id, database::players::displayName(*player)});
                 }
-                gameplay::WeaponSelection weapon;
-                if (selectedGameWeapon != 0) {
-                    weapon.name = gameWeaponName();
-                    weapon.index = selectedGameWeapon - 1;
-                    weapon.catalogRevision = gameWeaponsRevision;
+                if (participants.size() != pickedPlayers.size() ||
+                    !gameplay::configure(selectedRounds, participants, gameWeaponSelection(), selectedMode)) {
+                    resetPlayerSelection();
+                    invalidate();
+                    break;
                 }
-                gameplay::configure(selectedRounds, participants, weapon, selectedMode);
                 showGame();
                 break;
             }
@@ -847,30 +853,26 @@ displayService::TouchAction displayService::handleTouch(bool running) {
         const auto action = gameResultsScreen.handleTouch(x, y);
         if (action == screens::GameResults::Action::RetryArchive) { return TouchAction::RetryGameArchive; }
         if (action == screens::GameResults::Action::ClearHistory) {
-            confirmClear("Delete game history and its backup", ClearAction::History, nullptr,
-                         "The current game will be retried", Page::GameResults);
+            confirmDeletion("Delete game history and its backup", ClearAction::History,
+                            nullptr, "The current game will be retried");
             return TouchAction::None;
         }
         if (action == screens::GameResults::Action::Back) {
-            activePage = Page::Game;
-            invalidate();
+            showPage(Page::Game);
         } else if (action != screens::GameResults::Action::None) {
-            if (action == screens::GameResults::Action::ViewChanged) { fullRedraw = true; }
-            invalidate();
+            refreshResultView(action == screens::GameResults::Action::ViewChanged);
         }
         return TouchAction::None;
     }
     if (activePage == Page::Game) {
         const auto& state = gameplay::snapshot();
-        if (state.gameComplete() && mainScreen.handleResultsTouch(x, y)) {
+        if (mainScreen.handleResultsTouch(x, y)) {
             gameResultsScreen.open(state);
-            activePage = Page::GameResults;
-            invalidate();
+            showPage(Page::GameResults);
             return TouchAction::None;
         }
         if (mainScreen.handleHomeTouch(x, y)) {
-            activePage = Page::Home;
-            invalidate();
+            showPage(Page::Home);
             return TouchAction::None;
         }
         if (!mainScreen.handleTouch(x, y)) { return TouchAction::None; }
@@ -879,23 +881,18 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     }
 
     const size_t count = bluetooth::scanResults().size();
-    switch (bluetoothScreen.handleTouch(x, y)) {
+    switch (bluetoothScreen.handleTouch(x, y, bluetoothSelection(), count)) {
         case screens::Bluetooth::Action::Back:
-            activePage = bluetoothReturnPage;
-            invalidate();
+            showPage(bluetoothReturnPage);
             break;
         case screens::Bluetooth::Action::Scan:
-            peerIndex = 0;
-            return TouchAction::Scan;
+            return requestBluetoothScan();
         case screens::Bluetooth::Action::Next:
-            if (count > 1) {
-                peerIndex = (peerIndex + 1) % count;
-                setBluetoothStatus(nullptr);
-            }
+            peerIndex = adjacentOption(peerIndex, 0, count - 1, false);
+            setBluetoothStatus(nullptr);
             break;
         case screens::Bluetooth::Action::Connect:
-            if (peerIndex < count) { return TouchAction::Connect; }
-            break;
+            return TouchAction::Connect;
         case screens::Bluetooth::Action::None:
             break;
     }
@@ -933,12 +930,8 @@ uint64_t displayService::selectedPlayerId() {
     return statsPlayerId;
 }
 
-uint64_t displayService::weaponMaxShots() {
-    return playerEditor.weaponMaxShots();
-}
-
-uint32_t displayService::weaponEnergyMilliJoules() {
-    return playerEditor.weaponEnergyMilliJoules();
+const database::weapons::Draft& displayService::weaponDraft() {
+    return playerEditor.weaponChanges();
 }
 
 std::size_t displayService::selectedWeaponIndex() {
@@ -946,10 +939,10 @@ std::size_t displayService::selectedWeaponIndex() {
 }
 
 const std::string& displayService::selectedWeaponName() {
-    return weaponsScreen.selectedName();
+    return weaponsScreen.selectedWeapon().name;
 }
 
-void displayService::setPlayerSaveResult(bool saved) {
+void displayService::setEditorSaveResult(bool saved) {
     if (saved) {
         if (editorReturnPage == Page::Weapons) {
             weaponsScreen.open();
@@ -958,9 +951,9 @@ void displayService::setPlayerSaveResult(bool saved) {
         } else {
             playersScreen.showNewestPlayer();
         }
-        activePage = editorReturnPage;
+        showPage(editorReturnPage);
     } else {
         playerEditor.showSaveError();
+        invalidate();
     }
-    invalidate();
 }

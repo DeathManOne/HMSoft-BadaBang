@@ -42,7 +42,6 @@ namespace utilities::json {
             Context _contexts[MAX_DEPTH];
 
             bool _beforeValue    (const char* key);
-            bool _push();
             bool _append         (char value);
             bool _append         (const char* value);
             bool _appendFormatted(const char* format, ...);

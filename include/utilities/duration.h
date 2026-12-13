@@ -40,9 +40,17 @@ namespace utilities::duration {
     /** @brief Formats a duration as seconds with a spaced millisecond separator. */
     inline void format(char* buffer, std::size_t size, uint64_t milliseconds, const char* prefix = "",
                        bool showUnit = true) {
+        constexpr uint64_t millisecondsPerSecond = 1000;
         std::snprintf(buffer, size, "%s%llu . %03llu%s", prefix,
-                      static_cast<unsigned long long>(milliseconds / 1000),
-                      static_cast<unsigned long long>(milliseconds % 1000),
+                      static_cast<unsigned long long>(milliseconds / millisecondsPerSecond),
+                      static_cast<unsigned long long>(milliseconds % millisecondsPerSecond),
                       showUnit ? " sec" : "");
+    }
+
+    inline const char* formatIfAvailable(char* buffer, std::size_t size, uint64_t milliseconds,
+                                         bool available, bool showUnit = true) {
+        if (!available) { return "--"; }
+        format(buffer, size, milliseconds, "", showUnit);
+        return buffer;
     }
 }

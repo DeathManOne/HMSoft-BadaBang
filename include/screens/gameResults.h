@@ -49,6 +49,7 @@ namespace screens {
         void drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw) const;
         void drawIntervals(ST7796S::MSP4021& tft, bool fullRedraw) const;
         void drawArchiveStatus(ST7796S::MSP4021& tft) const;
+        const services::gameplay::PlayerResult& selectedPlayerResult() const;
         const services::gameplay::PassageResult* selectedPassage() const;
 
     public:
