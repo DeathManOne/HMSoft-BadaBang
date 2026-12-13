@@ -45,8 +45,10 @@ namespace {
             case ArchiveStatus::Pending: return "Saving to SD card...";
             case ArchiveStatus::Saved: return "Game saved to SD card";
             case ArchiveStatus::CardUnavailable: return "SD card unavailable";
+            case ArchiveStatus::RosterReadFailed: return "Could not read player catalogue";
+            case ArchiveStatus::RosterMismatch: return "Player catalogue does not match";
             case ArchiveStatus::ReadFailed: return "Could not read game history";
-            case ArchiveStatus::InvalidHistory: return "Invalid game history JSON";
+            case ArchiveStatus::InvalidHistory: return "Invalid game history";
             case ArchiveStatus::Full:
             case ArchiveStatus::GameTooLarge:
                 std::snprintf(buffer, size, "%s (%u KiB limit)",

@@ -91,6 +91,7 @@ namespace {
     constexpr unsigned long TARGET_REARM_MS = 500;
     char targetFrame[TARGET_FRAME_LENGTH];
     size_t targetFrameLength = 0;
+    unsigned long targetFrameStartMs = 0;
 
     struct TargetState {
         bool seen;
@@ -103,8 +104,7 @@ namespace {
     }
 
     void handleTargetFrame(unsigned long timeMs) {
-        if (targetFrameLength != TARGET_FRAME_LENGTH ||
-            std::memcmp(targetFrame, TARGET_PREFIX, TARGET_ID_OFFSET) != 0 ||
+        if (std::memcmp(targetFrame, TARGET_PREFIX, TARGET_ID_OFFSET) != 0 ||
             std::memcmp(targetFrame + TARGET_SUFFIX_OFFSET, TARGET_SUFFIX, TARGET_SUFFIX_LENGTH) != 0) {
             return;
         }
@@ -118,26 +118,36 @@ namespace {
         target.seen = true;
         target.lastMessageMs = timeMs;
         if (armed) {
-            if (onHit != nullptr) { onHit(number, timeMs); }
+            if (onHit != nullptr) { onHit(number, targetFrameStartMs, timeMs); }
         }
     }
 
-    void decodeTargetEvent(const BleEvent& event) {
+    void reportReceiveLoss(void (*onLoss)()) {
+        targetFrameLength = 0;
+        if (onLoss) { onLoss(); }
+    }
+
+    void decodeTargetEvent(const BleEvent& event, void (*onLoss)()) {
         for (size_t index = 0; index < event.captured; ++index) {
             const char byte = static_cast<char>(event.payload[index]);
             if (byte == '{') {
-                targetFrameLength = 0;
+                if (targetFrameLength != 0) { reportReceiveLoss(onLoss); }
+                targetFrameStartMs = event.timeMs;
             } else if (targetFrameLength == 0) {
                 continue;
             }
             if (targetFrameLength == sizeof(targetFrame)) {
-                targetFrameLength = 0;
+                reportReceiveLoss(onLoss);
                 continue;
             }
             targetFrame[targetFrameLength++] = byte;
             if (byte == '}') {
-                handleTargetFrame(event.timeMs);
-                targetFrameLength = 0;
+                if (targetFrameLength == TARGET_FRAME_LENGTH) {
+                    handleTargetFrame(event.timeMs);
+                    targetFrameLength = 0;
+                } else {
+                    reportReceiveLoss(onLoss);
+                }
             }
         }
     }
@@ -159,11 +169,6 @@ namespace {
         nextBleSequence.store(event.sequence + 1U, std::memory_order_release);
     }
 
-    void reportReceiveLoss(void (*onLoss)()) {
-        targetFrameLength = 0;
-        if (onLoss) { onLoss(); }
-    }
-
     void drainBleEvents(void (*onLoss)()) {
         if (bleEvents == nullptr) { return; }
 
@@ -174,7 +179,7 @@ namespace {
             expectedBleSequence = event.sequence + 1U;
             if (gap || event.truncated) { reportReceiveLoss(onLoss); }
             if (event.truncated) { continue; }
-            decodeTargetEvent(event);
+            decodeTargetEvent(event, onLoss);
         }
         // A trailing gap is certain only if the producer advanced and the queue is still empty.
         const unsigned published = nextBleSequence.load(std::memory_order_acquire);

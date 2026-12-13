@@ -162,6 +162,20 @@ namespace {
         selectionRosterRevision = services::storage::playersRevision();
     }
 
+    void openGameSelection() {
+        resetPlayerSelection();
+        gameWeapons.clear();
+        services::storage::loadWeapons(gameWeapons);
+        gameWeaponsRevision = services::storage::weaponsRevision();
+        selectedGameWeapon = 0;
+        showPage(Page::GameSelection);
+    }
+
+    bool gameSetupNeedsRefresh(const services::gameplay::Snapshot& state) {
+        return state.gameComplete() && (!state.playerName.empty() || !state.weaponName.empty()) &&
+               gameWeaponsRevision != services::storage::weaponsRevision();
+    }
+
     const database::weapons::Weapon* gameWeaponForOption(std::size_t option) {
         return option != 0 && option <= gameWeapons.size() ? &gameWeapons[option - 1] : nullptr;
     }
@@ -493,7 +507,7 @@ void displayService::update(const gameplay::Snapshot& state, bool connected, boo
     }
     const char* connectionStatus = autoConnectPending ? "Connecting..." : running ? bluetoothStatus : nullptr;
     mainScreen.draw(*tft, state, connected, running, displayedElapsedMs, touchReady, targetSignal,
-                    connectionStatus, redrawScreen);
+                    connectionStatus, gameSetupNeedsRefresh(state), redrawScreen);
 }
 
 displayService::TouchAction displayService::handleTouch(bool running) {
@@ -518,12 +532,7 @@ displayService::TouchAction displayService::handleTouch(bool running) {
     if (activePage == Page::Home) {
         switch (homeScreen.handleTouch(x, y, screenConnected, autoConnectPending)) {
             case screens::Home::Action::Play:
-                resetPlayerSelection();
-                gameWeapons.clear();
-                services::storage::loadWeapons(gameWeapons);
-                gameWeaponsRevision = services::storage::weaponsRevision();
-                selectedGameWeapon = 0;
-                showPage(Page::GameSelection);
+                openGameSelection();
                 return TouchAction::None;
             case screens::Home::Action::Connect:
                 return requestBluetoothScan();
@@ -743,7 +752,9 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     startFirmwareCheck();
                     return TouchAction::None;
                 }
-                if (wifiStatus == wifi::Status::Offline) { wifi::connectSaved(); }
+                if (wifiStatus == wifi::Status::Offline || wifiStatus == wifi::Status::Failed) {
+                    wifi::connectSaved();
+                }
                 checkFirmwareAfterWifi = true;
                 // Fall through.
             case screens::Settings::Action::ConfigureWifi:
@@ -876,6 +887,10 @@ displayService::TouchAction displayService::handleTouch(bool running) {
             return TouchAction::None;
         }
         if (!mainScreen.handleTouch(x, y)) { return TouchAction::None; }
+        if (gameSetupNeedsRefresh(state)) {
+            openGameSelection();
+            return TouchAction::None;
+        }
         if (screenConnected) { return TouchAction::Start; }
         return requestBluetoothScan();
     }

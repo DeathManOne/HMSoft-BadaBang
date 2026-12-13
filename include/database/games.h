@@ -37,10 +37,13 @@ namespace database::games {
     /** @brief Aggregate timings for a registered player's archived passages. */
     struct PlayerStats {
         unsigned passages = 0;
-        /** @brief Shortest passage duration in milliseconds, available when passages is positive. */
-        uint64_t fastestMs = 0;
-        /** @brief Sum of the archived passage durations in milliseconds. */
         uint64_t totalMs = 0;
+        struct BestTime {
+            bool available = false;
+            uint64_t ms = 0;
+        };
+        BestTime freeOrder;
+        BestTime ordered;
 
         uint64_t averageMs() const {
             return passages == 0 ? 0 : totalMs / passages;
@@ -55,6 +58,7 @@ namespace database::games {
         uint64_t round;
         /** @brief Passage duration in milliseconds. */
         uint64_t totalMs;
+        services::gameplay::Mode mode;
     };
 
     /** @brief Result of preparing an archive update in memory. */

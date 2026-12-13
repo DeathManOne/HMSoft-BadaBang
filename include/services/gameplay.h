@@ -80,6 +80,9 @@ namespace services::gameplay {
      */
     const std::vector<PassageResult>& passageResults();
 
+    /** @return Registered participants in the configured turn order. */
+    const std::vector<Participant>& registeredParticipants();
+
     /** @brief A player's time for one round, in milliseconds. */
     struct RoundResult {
         unsigned long totalMs;
@@ -106,7 +109,10 @@ namespace services::gameplay {
     std::vector<PlayerResult> gameResults();
 
     /** @brief Archive write outcome for the completed game. */
-    enum class ArchiveStatus { Pending, Saved, CardUnavailable, ReadFailed, InvalidHistory, Full, GameTooLarge, WriteFailed };
+    enum class ArchiveStatus {
+        Pending, Saved, CardUnavailable, RosterReadFailed, RosterMismatch,
+        ReadFailed, InvalidHistory, Full, GameTooLarge, WriteFailed
+    };
 
     constexpr bool canRetryArchive(ArchiveStatus status) {
         return status != ArchiveStatus::Pending && status != ArchiveStatus::Saved &&
@@ -198,10 +204,11 @@ namespace services::gameplay {
     /**
      * @brief Records a decoded impact and updates the selected mode's timing values.
      * @param target One-based target number in the configured range.
-     * @param timeMs Impact timestamp from millis().
+     * @param frameStartMs Reception time of the first BLE fragment, from millis().
+     * @param timeMs Reception time of the completed frame, used to time the impact.
      * @return True if the running passage accepted the event. Invalid target numbers, timestamps outside the
      * current passage, and events older than the last accepted hit are rejected.
      */
-    bool recordHit(int target, unsigned long timeMs);
+    bool recordHit(int target, unsigned long frameStartMs, unsigned long timeMs);
     bool recordBleLoss();
 }

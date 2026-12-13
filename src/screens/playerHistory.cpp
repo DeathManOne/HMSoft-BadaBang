@@ -36,7 +36,8 @@ namespace {
     using namespace screens::catalogLayout;
 
     void formatPassageLabel(char* buffer, std::size_t size, const database::games::ArchivedPassage& entry) {
-        std::snprintf(buffer, size, "Game %u | Round %llu", entry.gameNumber,
+        std::snprintf(buffer, size, "Mode %s | Game %u | Round %llu",
+                      services::gameplay::modeCode(entry.mode), entry.gameNumber,
                       static_cast<unsigned long long>(entry.round));
     }
 }

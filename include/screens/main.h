@@ -53,11 +53,12 @@ namespace screens {
          * @param touchReady Whether touch calibration is available.
          * @param targetSignal Whether a valid frame has been received on the active BLE link.
          * @param reconnectStatus Optional replacement label for the main action button while disconnected.
+         * @param setupNeedsRefresh Whether the player and equipment selection must be refreshed before replay.
          * @param fullRedraw Whether the previous screen contents must be replaced.
          */
         void draw(ST7796S::MSP4021& tft, const services::gameplay::Snapshot& state, bool connected,
                   bool running, unsigned long liveElapsedMs, bool touchReady, bool targetSignal, const char* reconnectStatus,
-                  bool fullRedraw);
+                  bool setupNeedsRefresh, bool fullRedraw);
         /**
          * @brief Tests whether the touchscreen coordinates fall inside the action button.
          * @param x Horizontal coordinate in pixels.

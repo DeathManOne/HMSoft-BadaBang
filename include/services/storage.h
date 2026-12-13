@@ -74,19 +74,20 @@ namespace services::storage {
     bool updatePlayer(uint64_t id, const database::players::Draft& draft);
     /**
      * @brief Increments each registered participant's round count once.
-     * @param round One-based number of the completed round.
-     * @param passages Completed passages for the game so far.
+     * @param participants Registered players who completed the round.
      * @return True when the counters were saved or this round had no registered participants.
      */
-    bool countCompletedRound(unsigned round, const std::vector<gameplay::PassageResult>& passages);
+    bool countCompletedRound(const std::vector<gameplay::Participant>& participants);
     /**
      * @brief Appends a completed game to the SD archive.
      * @param passages All completed passages in play order.
+     * @param participants Registered players whose identities must match the SD catalogue.
      * @param weaponName Selected catalogue label, or an empty string.
      * @param mode Rules used for the completed game.
      * @return The archive write outcome, including capacity and file errors.
      */
     gameplay::ArchiveStatus saveGame(const std::vector<gameplay::PassageResult>& passages,
+                                     const std::vector<gameplay::Participant>& participants,
                                      const std::string& weaponName, gameplay::Mode mode);
     /**
      * @brief Computes timing statistics from the player's archived passages.

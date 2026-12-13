@@ -74,7 +74,7 @@ namespace {
 
 void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapshot& gameDisplay, bool connected,
                          bool running, unsigned long liveElapsedMs, bool touchReady, bool targetSignal, const char* reconnectStatus,
-                         bool fullRedraw) {
+                         bool setupNeedsRefresh, bool fullRedraw) {
     const uint16_t background = screens::palette::background(tft);
     const uint16_t tile = screens::palette::tile(tft);
     const uint16_t accent = screens::palette::accent(tft);
@@ -155,6 +155,7 @@ void screens::Main::draw(ST7796S::MSP4021& tft, const services::gameplay::Snapsh
     if (!touchReady)               { button = "Calibration required"; }
     else if (running && !connected) { button = reconnectStatus ? reconnectStatus : "Reconnect Bluetooth"; }
     else if (running)              { button = "Game in progress"; }
+    else if (setupNeedsRefresh)    { button = "Game setup"; }
     else if (!connected)           { button = reconnectStatus ? reconnectStatus : "Scan for Bluetooth"; }
     else if (gameDisplay.complete) {
         if (gameDisplay.canAdvancePlayer()) { button = "Next player"; }

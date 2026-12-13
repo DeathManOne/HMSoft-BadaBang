@@ -36,8 +36,8 @@ namespace services::bluetooth {
         /** @brief Received signal strength in dBm. */
         int rssi;
     };
-    /** @brief Handles a one-based target number and its BLE reception timestamp from millis(). */
-    using HitHandler = void (*)(int target, unsigned long timeMs);
+    /** @brief Handles a target number and the reception timestamps of its first and last BLE fragments. */
+    using HitHandler = void (*)(int target, unsigned long frameStartMs, unsigned long timeMs);
 
     /**
      * @brief Initializes the BLE client and reloads the saved connection settings.

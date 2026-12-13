@@ -136,6 +136,10 @@ const std::vector<gameplay::PassageResult>& gameplay::passageResults() {
     return completedPassages;
 }
 
+const std::vector<gameplay::Participant>& gameplay::registeredParticipants() {
+    return participants;
+}
+
 std::vector<gameplay::PlayerResult> gameplay::gameResults() {
     if (!state.gameComplete()) { return {}; }
 
@@ -229,10 +233,10 @@ bool gameplay::recordBleLoss() {
     return displayChanged;
 }
 
-bool gameplay::recordHit(int target, unsigned long timeMs) {
+bool gameplay::recordHit(int target, unsigned long frameStartMs, unsigned long timeMs) {
     if (!activeGame || !utilities::targetMask::isValidTarget(target)) { return false; }
     const unsigned long hitElapsedMs = elapsedSincePassageStart(timeMs);
-    if (hitElapsedMs > elapsedMs()) { return false; }
+    if (hitElapsedMs > elapsedMs() || elapsedSincePassageStart(frameStartMs) > hitElapsedMs) { return false; }
     if (hitInterval.hasTimestamp() && hitElapsedMs < elapsedSincePassageStart(hitInterval.previousMs)) { return false; }
 
     const int player = activeGame->getCurrentPlayerPosition();

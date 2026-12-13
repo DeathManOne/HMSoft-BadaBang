@@ -55,18 +55,19 @@ namespace HMSoft {
             const auto& state = gameplay::snapshot();
             if (!state.gameComplete() || state.archiveStatus == gameplay::ArchiveStatus::Saved) { return; }
 
-            const auto result = storage::saveGame(gameplay::passageResults(), gameplay::weapon().name, state.mode);
+            const auto result = storage::saveGame(gameplay::passageResults(), gameplay::registeredParticipants(),
+                                                  gameplay::weapon().name, state.mode);
             gameplay::setArchiveResult(result);
         }
 
-        void recordGameHit(int target, unsigned long timeMs) {
+        void recordGameHit(int target, unsigned long frameStartMs, unsigned long timeMs) {
             display::recordTargetTestHit(target);
-            if (!gameplay::recordHit(target, timeMs)) { return; }
+            if (!gameplay::recordHit(target, frameStartMs, timeMs)) { return; }
             display::invalidate();
 
             const auto& state = gameplay::snapshot();
             if (!state.roundComplete()) { return; }
-            const bool playersSaved = storage::countCompletedRound(state.round, gameplay::passageResults());
+            const bool playersSaved = storage::countCompletedRound(gameplay::registeredParticipants());
             const bool weaponSaved = storage::countWeaponRound(gameplay::weapon());
             gameplay::recordCounterSaveResults(playersSaved, weaponSaved);
             archiveGame();
@@ -167,7 +168,10 @@ namespace HMSoft {
                 display::invalidate();
                 refreshDisplay();
                 if (!storage::isMounted() ||
+                    previousResult == gameplay::ArchiveStatus::RosterReadFailed ||
+                    previousResult == gameplay::ArchiveStatus::RosterMismatch ||
                     previousResult == gameplay::ArchiveStatus::ReadFailed ||
+                    previousResult == gameplay::ArchiveStatus::InvalidHistory ||
                     previousResult == gameplay::ArchiveStatus::WriteFailed) {
                     storage::begin();
                 }

@@ -34,6 +34,8 @@
 namespace storage = services::storage;
 
 namespace {
+    namespace gameplay = services::gameplay;
+
     constexpr char PLAYERS_TEMP[] = FILE_PLAYERS ".tmp";
     constexpr char PLAYERS_BACKUP[] = FILE_PLAYERS ".bak";
     constexpr size_t MAX_CATALOG_FILE_BYTES = 16U * storage::BYTES_PER_KIB;
@@ -70,6 +72,22 @@ namespace {
 
     bool readDataFile(const char* path, FileBuffer& buffer) {
         return card->fileRead(path, readFileChunk, &buffer) && !buffer.rejected;
+    }
+
+    struct FileVerification {
+        const std::string& expected;
+        size_t offset = 0;
+        explicit FileVerification(const std::string& content) : expected(content) {}
+    };
+
+    bool verifyFileChunk(const uint8_t* bytes, size_t length, void* context) {
+        auto& verification = *static_cast<FileVerification*>(context);
+        if (length > verification.expected.size() - verification.offset ||
+            std::memcmp(bytes, verification.expected.data() + verification.offset, length) != 0) {
+            return false;
+        }
+        verification.offset += length;
+        return true;
     }
 
     bool readOptionalDataFile(const char* path, FileBuffer& buffer, bool& hadFile) {
@@ -112,6 +130,26 @@ namespace {
         return cardStatus == storage::Status::PlayersLoaded && readPlayerRoster(buffer, hadFile) && hadFile;
     }
 
+    enum class ParticipantRosterRead { Ready, ReadFailed, Mismatch };
+
+    ParticipantRosterRead readParticipantRoster(FileBuffer& buffer,
+                                                const std::vector<gameplay::Participant>& participants,
+                                                std::vector<database::players::Player>& candidate) {
+        bool hadFile = false;
+        if (!restorePlayerRoster() || !readOptionalDataFile(FILE_PLAYERS, buffer, hadFile)) {
+            return ParticipantRosterRead::ReadFailed;
+        }
+        if (!hadFile || !database::players::parse(buffer.text.c_str(), candidate)) {
+            return ParticipantRosterRead::Mismatch;
+        }
+        const bool matches = std::all_of(participants.begin(), participants.end(), [&](const gameplay::Participant& participant) {
+            return std::any_of(candidate.begin(), candidate.end(), [&](const database::players::Player& player) {
+                return player.id == participant.id && database::players::displayName(player) == participant.name;
+            });
+        });
+        return matches ? ParticipantRosterRead::Ready : ParticipantRosterRead::Mismatch;
+    }
+
     bool prepareWeaponCatalog() {
         return storage::isMounted() && restoreBackup(FILE_WEAPONS, WEAPONS_BACKUP);
     }
@@ -146,6 +184,11 @@ namespace {
     bool replaceDataFile(const std::string& content, bool hadFile, const char* path,
                          const char* temporary, const char* backup, size_t maxBytes) {
         if (content.size() > maxBytes || !card->fileWrite(temporary, content.c_str())) {
+            return false;
+        }
+        FileVerification verification(content);
+        if (!card->fileRead(temporary, verifyFileChunk, &verification) ||
+            verification.offset != content.size()) {
             return false;
         }
         if (hadFile && (!card->fileDelete(backup) || !card->fileRename(path, backup))) {
@@ -242,19 +285,20 @@ bool storage::addPlayer(const database::players::Draft& draft) {
            writePlayers(buffer.text, hadFile, candidate);
 }
 
-bool storage::countCompletedRound(unsigned round, const std::vector<gameplay::PassageResult>& passages) {
+bool storage::countCompletedRound(const std::vector<gameplay::Participant>& participants) {
+    if (participants.empty()) { return true; }
+    if (!isMounted()) { return false; }
+
     std::vector<uint64_t> participantIds;
-    for (const auto& passage : passages) {
-        if (passage.round == round && !passage.guest &&
-            std::find(participantIds.begin(), participantIds.end(), passage.playerId) == participantIds.end()) {
-            participantIds.push_back(passage.playerId);
+    for (const auto& participant : participants) {
+        if (std::find(participantIds.begin(), participantIds.end(), participant.id) == participantIds.end()) {
+            participantIds.push_back(participant.id);
         }
     }
-    if (participantIds.empty()) { return true; }
 
     FileBuffer buffer;
     std::vector<database::players::Player> candidate;
-    return readPlayersForEdit(buffer) &&
+    return readParticipantRoster(buffer, participants, candidate) == ParticipantRosterRead::Ready &&
            database::players::incrementRoundCounts(buffer.text, participantIds, candidate) &&
            writePlayers(buffer.text, true, candidate);
 }
@@ -276,8 +320,19 @@ bool storage::updatePlayer(uint64_t id, const database::players::Draft& draft) {
 }
 
 services::gameplay::ArchiveStatus storage::saveGame(const std::vector<gameplay::PassageResult>& passages,
+                                                   const std::vector<gameplay::Participant>& participants,
                                                    const std::string& weaponName, gameplay::Mode mode) {
     using gameplay::ArchiveStatus;
+    if (!isMounted()) { return ArchiveStatus::CardUnavailable; }
+    if (!participants.empty()) {
+        FileBuffer rosterFile;
+        std::vector<database::players::Player> candidate;
+        switch (readParticipantRoster(rosterFile, participants, candidate)) {
+            case ParticipantRosterRead::ReadFailed: return ArchiveStatus::RosterReadFailed;
+            case ParticipantRosterRead::Mismatch: return ArchiveStatus::RosterMismatch;
+            case ParticipantRosterRead::Ready: break;
+        }
+    }
     FileBuffer buffer;
     bool hadFile = false;
     switch (readGameArchive(buffer, &hadFile)) {

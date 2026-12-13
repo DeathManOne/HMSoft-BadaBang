@@ -38,15 +38,17 @@ namespace {
     void drawStat(ST7796S::MSP4021& tft, const char* label, const char* value, int y) {
         using namespace screens::catalogLayout;
         constexpr int labelWidth = 208;
-        constexpr int rowHeight = 30;
+        constexpr int rowHeight = 27;
         tft.textCenterLeft(LIST_TEXT_X, y, labelWidth, rowHeight, label);
         tft.textCenterRight(LIST_TEXT_X + labelWidth, y, LIST_TEXT_WIDTH - labelWidth, rowHeight, value);
     }
 
-    void drawTime(ST7796S::MSP4021& tft, const char* label, uint64_t ms, int y) {
+    void drawBestTime(ST7796S::MSP4021& tft, const char* label,
+                      const database::games::PlayerStats::BestTime& best, int y) {
         char value[48];
-        utilities::duration::format(value, sizeof(value), ms);
-        drawStat(tft, label, value, y);
+        const char* text = utilities::duration::formatIfAvailable(
+            value, sizeof(value), best.ms, best.available);
+        drawStat(tft, label, text, y);
     }
 }
 
@@ -66,7 +68,7 @@ void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
 
     catalogLayout::drawFittedText(tft, {catalogLayout::LIST_X, 62, catalogLayout::LIST_WIDTH, 34}, name);
 
-    tft.rectFill(24, 103, 432, 128, tile);
+    tft.rectFill(24, 103, 432, 140, tile);
     char value[32];
     std::snprintf(value, sizeof(value), "%llu", static_cast<unsigned long long>(rounds));
     drawStat(tft, "Rounds played", value, 108);
@@ -76,9 +78,11 @@ void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
                           ? "No archived passages" : "History unavailable");
     } else {
         std::snprintf(value, sizeof(value), "%u", stats.passages);
-        drawStat(tft, "Archived passages", value, 138);
-        drawTime(tft, "Best time", stats.fastestMs, 168);
-        drawTime(tft, "Average time", stats.averageMs(), 198);
+        drawStat(tft, "Archived passages", value, 135);
+        drawBestTime(tft, "Best time (Mode 01)", stats.freeOrder, 162);
+        drawBestTime(tft, "Best time (Mode 02)", stats.ordered, 189);
+        utilities::duration::format(value, sizeof(value), stats.averageMs());
+        drawStat(tft, "Overall average", value, 216);
     }
 
     menuGrid::drawButton(tft, menuGrid::BOTTOM_ACTION_LEFT, tile, "History");
