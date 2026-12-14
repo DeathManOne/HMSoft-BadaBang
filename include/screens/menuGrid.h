@@ -43,7 +43,9 @@ namespace screens::menuGrid {
          * @return True when the point is inside, with the right and bottom edges excluded.
          */
         bool contains(int px, int py) const {
-            return px >= x && px < x + width && py >= y && py < y + height;
+            return
+                px >= x && px < x + width  &&
+                py >= y && py < y + height;
         }
     };
 
@@ -51,18 +53,37 @@ namespace screens::menuGrid {
     constexpr Cell TOP_RIGHT{248, 102, 208, 66};    ///< Upper-right button bounds.
     constexpr Cell BOTTOM_LEFT{24, 190, 208, 66};   ///< Lower-left button bounds.
     constexpr Cell BOTTOM_RIGHT{248, 190, 208, 66}; ///< Lower-right button bounds.
+
+    /** @brief Full-width action button bounds at the bottom of the screen. */
     constexpr Cell BOTTOM_ACTION{24, 246, 432, 50};
+
+    /** @brief Left button bounds when the bottom action area is split. */
     constexpr Cell BOTTOM_ACTION_LEFT{TOP_LEFT.x, BOTTOM_ACTION.y, TOP_LEFT.width, BOTTOM_ACTION.height};
+
+    /** @brief Right button bounds when the bottom action area is split. */
     constexpr Cell BOTTOM_ACTION_RIGHT{TOP_RIGHT.x, BOTTOM_ACTION.y, TOP_RIGHT.width, BOTTOM_ACTION.height};
 
+    /** @brief Width of a target tile in pixels. */
     constexpr int TARGET_WIDTH = 102;
+
+    /** @brief Horizontal gap between target tiles in pixels. */
     constexpr int TARGET_GAP = 8;
 
+    /**
+     * @param index Zero-based target tile index from the left.
+     * @param y Top edge of the target row in pixels.
+     * @return Bounds of the target tile.
+     */
     constexpr Cell targetCell(int index, int y) {
         return {BOTTOM_ACTION.x + index * (TARGET_WIDTH + TARGET_GAP), y, TARGET_WIDTH, 62};
     }
 
+    /** @brief Fills a button with the given color and centers its label. */
     void drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
+
+    /** @brief Draws the button when text is provided, or clears its area when text is nullptr. */
     void drawOptionalButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
+
+    /** @brief Draws the left-aligned screen title and selects the title font. */
     void drawTitle(ST7796S::MSP4021& tft, const char* title);
 }

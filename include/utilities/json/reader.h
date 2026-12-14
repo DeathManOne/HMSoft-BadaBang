@@ -30,13 +30,43 @@
 namespace utilities::json {
     class Reader;
 
+    /**
+     * @param content Null-terminated text, or nullptr.
+     * @return Three if the text starts with a UTF-8 byte order mark, otherwise zero.
+     */
     std::size_t utf8BomSize(const char* content);
+
+    /**
+     * @param content Null-terminated text, or nullptr.
+     * @return A pointer past the optional UTF-8 byte order mark, or nullptr for null input.
+     */
     inline const char* skipUtf8Bom(const char* content) {
         return content ? content + utf8BomSize(content) : nullptr;
     }
+    /**
+     * @param content Text to inspect.
+     * @param offset Starting byte position.
+     * @return True when the remaining text contains only JSON whitespace or the offset is at or beyond the end.
+     */
     bool isBlank(const std::string& content, std::size_t offset);
-    bool setEncodedField(std::string& object, const char* key, const std::string& value,
-                         bool insertIfMissing);
+
+    /**
+     * @brief Replaces a property with already encoded JSON, or optionally inserts it when missing.
+     * @param object Destination JSON object. Modified only on success.
+     * @param key Property name. Insertion requires a name that needs no JSON escaping.
+     * @param value Encoded JSON value. The caller must supply valid JSON.
+     * @param insertIfMissing Whether to insert a missing property.
+     * @return True on success, including when a missing property is left absent.
+     */
+    bool setEncodedField(std::string& object, const char* key, const std::string& value, bool insertIfMissing);
+
+    /**
+     * @brief Copies a property's encoded value into another JSON object.
+     * @param object Destination JSON object. Modified only on success.
+     * @param source Reader for the source object.
+     * @param key Property name in both objects.
+     * @return True when a unique source property was copied by replacement or insertion.
+     */
     bool copyEncodedField(std::string& object, const Reader& source, const char* key);
 
     /** @brief Allocation-free reader for validated JSON objects. */
@@ -62,7 +92,12 @@ namespace utilities::json {
             static bool _decodeString(const char* begin,   const char* end, char* buffer, size_t size);
             static bool _readCodeUnit(const char*& cursor, const char* end, uint32_t& unit);
         public:
+            /**
+             * @brief Receives a validated array object and returns true to continue.
+             * @note The Reader reference is valid only during the callback.
+             */
             using ObjectVisitor = bool (*)(const Reader& object, void* context);
+
             /** @brief Receives a validated unsigned array element and returns true to continue. */
             using UnsignedVisitor = bool (*)(uint64_t value, void* context);
 
@@ -78,7 +113,7 @@ namespace utilities::json {
 
             /**
              * Creates a JSON Reader from a null-terminated object string.
-             * The source string must remain valid for the entire lifetime
+             * The source string must remain valid and unchanged for the entire lifetime
              * of the Reader. The complete JSON object is validated during
              * construction. No dynamic memory allocation is performed.
              *
@@ -95,13 +130,13 @@ namespace utilities::json {
              * @return True when the property was found exactly once.
              * @note The returned pointers refer to the input buffer and require it to remain unchanged.
              */
-            bool valueRange(const char* key, const char*& begin, const char*& end,
-                            bool* duplicate = nullptr) const {
+            bool valueRange(const char* key, const char*& begin, const char*& end, bool* duplicate = nullptr) const {
                 return _findValue(key, begin, end, duplicate);
             }
 
             /** @return A pointer to the closing brace in the input buffer, or nullptr for an invalid object. */
             const char* closingBrace() const { return _valid ? _end - 1 : nullptr; }
+
             /** @return A pointer to the opening brace in the input buffer, or nullptr for an invalid object. */
             const char* openingBrace() const { return _valid ? _begin : nullptr; }
 
@@ -118,9 +153,9 @@ namespace utilities::json {
              * @param context State passed to the visitor.
              * @param closingBracket Optionally receives the closing bracket address on success.
              * @return True when the complete array was visited.
+             * @note Earlier objects may have reached the visitor before traversal fails.
              */
-            bool visitObjects(const char* key, ObjectVisitor visitor, void* context,
-                              const char** closingBracket = nullptr) const;
+            bool visitObjects(const char* key, ObjectVisitor visitor, void* context, const char** closingBracket = nullptr) const;
 
             /**
              * Reads a finite floating-point value.

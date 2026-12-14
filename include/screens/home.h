@@ -26,15 +26,24 @@
 namespace ST7796S { class MSP4021; }
 
 namespace screens {
+    /** @brief Renders the home menu and the Bluetooth link and target signal indicators. */
     class Home final {
         bool previousConnected = false;
-        bool previousTouchReady = false;
+        bool previousTouchReady         = false;
         bool previousAutoConnectPending = false;
-        bool previousTargetSignal = false;
+        bool previousTargetSignal       = false;
 
     public:
         /** @brief Actions requested by the home screen controls. */
-        enum class Action { None, Players, Weapons, Play, Connect, Disconnect, Settings };
+        enum class Action {
+            None,       /**< No enabled control was pressed. */
+            Players,    /**< Open the player catalogue and statistics. */
+            Weapons,    /**< Open the weapon catalogue. */
+            Play,       /**< Open game setup. */
+            Connect,    /**< Open Bluetooth selection and start a scan. */
+            Disconnect, /**< Disconnect from the current peripheral. */
+            Settings    /**< Open Settings. */
+        };
 
         /**
          * @brief Draws the home screen or refreshes the controls and status that changed.

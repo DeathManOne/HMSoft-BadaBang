@@ -28,16 +28,20 @@
 namespace ST7796S { class MSP4021; }
 
 namespace screens {
-    /** @brief Displays a confirmation prompt for deleting an entry. */
+    /** @brief Displays a confirmation prompt for deleting an entry or clearing stored data. */
     class RemoveEntry final {
         std::string name;
         std::string details;
         const char* errorMessage = nullptr;
-        bool errorDirty = false;
+        bool errorDirty          = false;
 
     public:
         /** @brief Requests returned by the confirmation controls. */
-        enum class Action { None, Cancel, Confirm };
+        enum class Action {
+            None,    /**< No confirmation control was pressed. */
+            Cancel,  /**< Return to the previous screen without applying the operation. */
+            Confirm  /**< Request that the caller perform the confirmed operation. */
+        };
 
         /**
          * @brief Sets the entry to display and clears any previous deletion error.

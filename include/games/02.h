@@ -28,13 +28,21 @@
 /** @brief Game mode that requires targets to be hit in ascending order. */
 class gameMode02 : public game {
 public:
+    /** @brief Uses the base constructor to configure targets numbered from one. */
     using game::game;
 
     /**
      * @brief Records a hit only when it matches the next target in ascending order.
      * @param playerPosition Zero-based index of an existing player history.
      * @param number One-based target number.
+     * @return True when the required target was hit and the sequence advanced.
      */
     bool targetTouched(int playerPosition, int number) override;
+
+    /**
+     * @brief Identifies the next target in the ascending sequence.
+     * @param playerPosition Zero-based index of an existing player history.
+     * @return One-based number of the next target, or zero when the sequence is complete.
+     */
     int nextTarget(int playerPosition) const override;
 };

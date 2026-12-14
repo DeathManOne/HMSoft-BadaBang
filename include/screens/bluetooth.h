@@ -30,16 +30,24 @@ namespace ST7796S { class MSP4021; }
 namespace services::bluetooth { struct ScanResult; }
 
 namespace screens {
+    /** @brief Displays scan results and lets the user choose a BLE peripheral. */
     class Bluetooth final {
         std::string previousStatus;
         std::string previousName;
         std::string previousDetails;
+
         bool previousCanConnect = false;
-        bool previousCanNext = false;
+        bool previousCanNext    = false;
 
     public:
         /** @brief Actions requested by the Bluetooth screen controls. */
-        enum class Action { None, Back, Scan, Next, Connect };
+        enum class Action {
+            None,   /**< No enabled control was pressed. */
+            Back,   /**< Return to the previous screen. */
+            Scan,   /**< Request a new BLE scan. */
+            Next,   /**< Advance to the next scan result. */
+            Connect /**< Connect to the selected peripheral. */
+        };
 
         /**
          * @brief Draws the Bluetooth screen or refreshes the status, device details, and controls that changed.
@@ -50,8 +58,7 @@ namespace screens {
          * @param status Status text, or nullptr to clear it.
          * @param fullRedraw Whether to repaint the entire screen.
          */
-        void draw(ST7796S::MSP4021& tft, const services::bluetooth::ScanResult* result,
-                  std::size_t selection, std::size_t count, const char* status, bool fullRedraw);
+        void draw(ST7796S::MSP4021& tft, const services::bluetooth::ScanResult* result, std::size_t selection, std::size_t count, const char* status, bool fullRedraw);
 
         /**
          * @brief Maps a touch position to an available button action.

@@ -30,25 +30,32 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Displays per-target hit counts and rearm status during the diagnostic test. */
     class TargetTest final {
-        using HitCounts = std::array<unsigned, COUNT_TARGET>;
+        using HitCounts           = std::array<unsigned, COUNT_TARGET>;
         HitCounts hits{};
         HitCounts previousHits{};
-        bool previousConnected = false;
+        bool previousConnected    = false;
         unsigned previousRearming = 0;
         static bool hasHits(const HitCounts& counts) { return counts != HitCounts{}; }
 
     public:
         /** @brief Navigation result or request to connect or reset the test. */
-        enum class Action { None, Back, Connect, Reset };
+        enum class Action {
+            None,    /**< No enabled control was pressed. */
+            Back,    /**< Return to Settings. */
+            Connect, /**< Open Bluetooth selection. */
+            Reset    /**< Clear all diagnostic hit counts. */
+        };
 
         /** @brief Clears all diagnostic hit counts. */
         void reset() { hits.fill(0); }
+
         /**
          * @brief Increments the diagnostic counter of a target that registered a hit.
          * @param target One-based target number.
          * @return True when the counter was incremented.
          */
         bool recordTarget(int target);
+
         /**
          * @brief Updates the target indicators and connection controls. A disconnection clears the counts.
          * @param tft Initialized display instance.
@@ -57,6 +64,7 @@ namespace screens {
          * @param fullRedraw Whether to repaint the entire screen.
          */
         void draw(ST7796S::MSP4021& tft, bool connected, unsigned rearming, bool fullRedraw);
+
         /**
          * @brief Identifies the action for a touch on the test screen.
          * @param x Horizontal coordinate in pixels.

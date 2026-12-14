@@ -27,8 +27,8 @@ namespace security::otaRootCA {
     /**
      * @brief PEM bundle containing the trusted root certificates used for secure HTTPS connections.
      *
-     * The bundle is passed to the TLS client when checking or downloading
-     * firmware and OTA databases.
+     * The OTA service passes this bundle to the TLS client when fetching
+     * the firmware manifest or downloading the firmware image.
      */
     constexpr const char OTA_ROOT_CA[] = R"PEM(
 -----BEGIN CERTIFICATE-----

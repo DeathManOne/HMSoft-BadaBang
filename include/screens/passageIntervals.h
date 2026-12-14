@@ -28,6 +28,7 @@
 namespace ST7796S { class MSP4021; }
 namespace services::gameplay { struct PassageResult; }
 
+/** @brief Shared interval view for live game results and archived passages. */
 namespace screens::passageIntervals {
     /**
      * @brief Counts the rows needed to display both interval lists side by side.
@@ -39,11 +40,10 @@ namespace screens::passageIntervals {
     /**
      * @brief Displays the intervals between all hits and between first hits on distinct targets.
      * @param tft Display used to render the screen.
-     * @param subtitle Subtitle displayed beneath the screen title.
+     * @param subtitle Subtitle displayed beneath the title with the time unit, or nullptr to omit it.
      * @param passage Round result, or nullptr to display an unavailable message.
      * @param page Zero-based index of the page to display.
      * @param fullRedraw Whether to redraw the frame and round time along with the rows and navigation.
      */
-    void draw(ST7796S::MSP4021& tft, const char* subtitle,
-              const services::gameplay::PassageResult* passage, std::size_t page, bool fullRedraw);
+    void draw(ST7796S::MSP4021& tft, const char* subtitle, const services::gameplay::PassageResult* passage, std::size_t page, bool fullRedraw);
 }

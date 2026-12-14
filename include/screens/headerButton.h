@@ -29,14 +29,25 @@
 namespace screens::headerButton {
     /** @brief Left edge in pixels. */
     constexpr int X = 296;
+
     /** @brief Top edge in pixels. */
     constexpr int Y = 20;
+
     /** @brief Button width in pixels. */
     constexpr int WIDTH = 160;
+
     /** @brief Button height in pixels. */
     constexpr int HEIGHT = 40;
+
+    /** @brief Rectangle used for both rendering and hit testing. */
     constexpr menuGrid::Cell BOUNDS{X, Y, WIDTH, HEIGHT};
 
+    /**
+     * @brief Draws the shared top-right button.
+     * @param tft Display used to render the button.
+     * @param color Button fill color in the display's 16-bit format.
+     * @param text Null-terminated button label.
+     */
     inline void draw(ST7796S::MSP4021& tft, uint16_t color, const char* text) {
         menuGrid::drawButton(tft, BOUNDS, color, text);
     }

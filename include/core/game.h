@@ -26,12 +26,16 @@
 #include <map>
 #include <vector>
 
-/** @brief Stores target state and per-player attempt histories for game modes. */
+/** @brief Stores target state and per-player histories of accepted hits. */
 class game {
     private:
         std::map<int, bool> targets;
         std::vector<std::vector<int>> playerTargets;
     protected:
+        /**
+         * @param number One-based target number to look up.
+         * @return True when the target is configured.
+         */
         bool hasTarget(int number) const;
     public:
         /**
@@ -39,27 +43,37 @@ class game {
          * @param countTargets Number of targets.
          */
         explicit game(int countTargets);
+
         /** @brief Releases the state owned by the game. */
         virtual ~game();
+
         /**
          * @brief Initializes the first player history when needed.
          * @return Zero-based index of the last initialized history.
          */
         int getCurrentPlayerPosition();
+
         /**
-         * @brief Counts recorded attempts for an existing player history.
-         * @param playerPosition Zero-based player index.
-         * @return Number of recorded entries.
+         * @brief Counts accepted hits in an existing player history.
+         * @param playerPosition Zero-based index of an existing player history.
+         * @return Number of accepted hits recorded for that player.
          */
         int countPlayerTargets(int playerPosition) const;
+
         /** @return True when all configured targets have been marked as hit. */
         bool isOver() const;
+
         /**
-         * @brief Records the target in the player history and marks it as hit.
+         * @brief Records an accepted hit and marks the target as hit.
          * @param playerPosition Zero-based index of an existing player history.
          * @param number One-based configured target number.
+         * @return True when the hit advances the game.
          */
         virtual bool targetTouched(int playerPosition, int number);
-        /** @return The required target number, or zero when no single target is required. */
+
+        /**
+         * @return One-based required target number, or zero when no single target is required.
+         * @note The base implementation ignores the player history index and returns zero.
+         */
         virtual int nextTarget(int) const { return 0; }
 };

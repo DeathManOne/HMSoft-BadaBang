@@ -25,15 +25,18 @@
 
 #include "services/bluetooth.h"
 
+/** @brief Firmware startup and OTA boot confirmation. */
 namespace core::boot {
     /**
-     * @brief Runs the ordered HMSoft startup sequence.
-     * @param onHit Callback that receives decoded target impacts.
+     * @brief Initializes BLE, the display, SD storage, and Wi-Fi in that order.
+     * @param onHit Callback for decoded target impacts, or nullptr to suppress impact dispatch.
      */
     void run(services::bluetooth::HitHandler onHit);
+
     /**
-     * @brief Confirms a pending OTA image after display and touch initialization.
-     * @note Call from the main loop. A missing TFT triggers rollback when a previous image is eligible.
+     * @brief Confirms a pending OTA image once the display and touchscreen are ready.
+     * @note Call from the main loop. With rollback enabled, a missing TFT triggers rollback
+     * if a previous image is eligible.
      */
     void confirmFirmwareStartup();
 }

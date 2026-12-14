@@ -31,10 +31,11 @@ namespace utilities::hash {
      */
     constexpr size_t SHA256_DIGEST_SIZE = 32;
 
-    constexpr size_t SHA256_HEX_LENGTH = SHA256_DIGEST_SIZE * 2;
+    /** @brief Number of hexadecimal digits in a SHA-256 digest, excluding the null terminator. */
+    constexpr size_t SHA256_HEX_LENGTH  = SHA256_DIGEST_SIZE * 2;
 
     /**
      * Size of a null-terminated SHA-256 hexadecimal string.
      */
-    constexpr size_t SHA256_TEXT_SIZE = SHA256_HEX_LENGTH + 1;
+    constexpr size_t SHA256_TEXT_SIZE   = SHA256_HEX_LENGTH  + 1;
 }

@@ -30,21 +30,27 @@
 #include <string>
 #include <vector>
 
+/** @brief Reads and updates the JSON game archive. */
 namespace database::games {
-    constexpr char ARCHIVE_KEY[] = "games";
+    /** @brief JSON key for the array of archived games. */
+    constexpr char ARCHIVE_KEY[]   = "games";
+
+    /** @brief JSON document representing an empty game archive. */
     constexpr char EMPTY_ARCHIVE[] = "{\"games\":[]}";
 
     /** @brief Aggregate timings for a registered player's archived passages. */
     struct PlayerStats {
-        unsigned passages = 0;
-        uint64_t totalMs = 0;
+        unsigned passages  = 0;     /**< Number of archived passages across both modes. */
+        uint64_t totalMs   = 0;     /**< Sum of passage durations in milliseconds. */
+        /** @brief Shortest archived passage duration for one mode. */
         struct BestTime {
-            bool available = false;
-            uint64_t ms = 0;
+            bool available = false; /**< Whether the player has an archived passage in this mode. */
+            uint64_t ms    = 0;     /**< Shortest duration in milliseconds when available. */
         };
-        BestTime freeOrder;
-        BestTime ordered;
+        BestTime freeOrder;         /**< Best time in Mode 01. */
+        BestTime ordered;           /**< Best time. */
 
+        /** @return Mean duration across both modes in whole milliseconds, or zero when no passages are archived. */
         uint64_t averageMs() const {
             return passages == 0 ? 0 : totalMs / passages;
         }
@@ -52,13 +58,10 @@ namespace database::games {
 
     /** @brief A passage descriptor used to look up interval details in the current archive. */
     struct ArchivedPassage {
-        /** @brief One-based position of the game in the archive. */
-        unsigned gameNumber;
-        /** @brief One-based round number within that game. */
-        uint64_t round;
-        /** @brief Passage duration in milliseconds. */
-        uint64_t totalMs;
-        services::gameplay::Mode mode;
+        unsigned gameNumber;           /**< One-based position of the game in the archive. */
+        uint64_t round;                /**< One-based round number within that game.  */
+        uint64_t totalMs;              /**< Passage duration in milliseconds.  */
+        services::gameplay::Mode mode; /**< Rules used for the passage. Legacy games without a mode use Mode 01. */
     };
 
     /** @brief Result of preparing an archive update in memory. */
@@ -74,8 +77,12 @@ namespace database::games {
      * @return Appended on success, Full when the game would fit an empty archive, GameTooLarge when it would
      * exceed the limit on its own, or Invalid when the document or input cannot be serialized.
      */
-    AppendResult append(std::string& content, const std::vector<services::gameplay::PassageResult>& passages,
-                        const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode);
+    AppendResult append(
+        std::string& content,          const std::vector<services::gameplay::PassageResult>& passages,
+        const std::string& weaponName, std::size_t maxBytes,
+        services::gameplay::Mode mode
+    );
+
     /**
      * @brief Computes timing statistics for a registered player from the archive.
      * @param content Archive text.
@@ -84,6 +91,7 @@ namespace database::games {
      * @return True when the archive can be read. An empty archive yields zero passages.
      */
     bool playerStats(const std::string& content, uint64_t playerId, PlayerStats& result);
+
     /**
      * @brief Lists archived passages for a registered player from newest to oldest in file order.
      * @param content Archive text.
@@ -92,14 +100,17 @@ namespace database::games {
      * @return True when the archive can be read, including when it has no passages for this player.
      */
     bool playerHistory(const std::string& content, uint64_t playerId, std::vector<ArchivedPassage>& result);
+
     /**
      * @brief Reads the interval series for one archived passage.
      * @param content Archive text.
      * @param playerId Registered player ID.
      * @param entry Descriptor obtained from playerHistory().
      * @param result Output details in milliseconds. Modified only on success.
-     * @return True when a unique passage matches the game position, player ID, round and total time.
+     * @return True when a unique passage matches the game position, mode, player ID, round, and total time.
      */
-    bool passageDetails(const std::string& content, uint64_t playerId, const ArchivedPassage& entry,
-                        services::gameplay::PassageResult& result);
+    bool passageDetails(
+        const std::string& content,   uint64_t playerId,
+        const ArchivedPassage& entry, services::gameplay::PassageResult& result
+    );
 }

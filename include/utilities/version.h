@@ -35,8 +35,8 @@ namespace utilities::version {
 
     /**
      * Converts a version string to its numeric build representation.
-     * @param value Version string.
-     * @param build Receives the converted build number.
+     * @param value Version in major.minor.patch form, with one to three decimal digits per component.
+     * @param build Receives the base-1000 encoding of the three components, or zero on failure.
      * @return `true` when the conversion succeeded, otherwise `false`.
      */
     bool toBuild(const char* value, uint32_t &build);
@@ -45,7 +45,7 @@ namespace utilities::version {
      * Compares two version strings.
      * @param left   Left version string.
      * @param right  Right version string.
-     * @param result Receives the comparison result.
+     * @param result Receives the ordering of left relative to right. Modified only on success.
      * @return `true` when both version strings are valid, otherwise `false`.
      */
     bool compare(const char* left, const char* right, Comparison &result);

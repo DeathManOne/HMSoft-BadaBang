@@ -34,62 +34,126 @@ namespace ST7796S { class MSP4021; }
 /** @brief Shared drawing and pagination for TFT lists and results. */
 namespace screens::catalogLayout {
     /** @brief Maximum number of rows per page. */
-    constexpr std::size_t ROWS = 4;
-    constexpr int BUTTON_Y = menuGrid::BOTTOM_ACTION.y;
-    constexpr int BUTTON_H = menuGrid::BOTTOM_ACTION.height;
+    constexpr std::size_t ROWS      = 4;
+    constexpr int BUTTON_Y          = menuGrid::BOTTOM_ACTION.y;
+    constexpr int BUTTON_H          = menuGrid::BOTTOM_ACTION.height;
     constexpr int ACTION_BUTTON_GAP = 12;
+
     constexpr menuGrid::Cell FIRST_ACTION_BUTTON{menuGrid::BOTTOM_ACTION.x, BUTTON_Y, 136, BUTTON_H};
     constexpr menuGrid::Cell SECOND_ACTION_BUTTON{
         FIRST_ACTION_BUTTON.x + FIRST_ACTION_BUTTON.width + ACTION_BUTTON_GAP,
         FIRST_ACTION_BUTTON.y, FIRST_ACTION_BUTTON.width, FIRST_ACTION_BUTTON.height
     };
-    constexpr auto ADD_BUTTON = FIRST_ACTION_BUTTON;
-    constexpr int ROW_Y = 84;
-    constexpr int ROW_H = 34;
 
-    constexpr int RESULT_HEADING_Y = 79;
-    constexpr int RESULT_HEADING_HEIGHT = 28;
-    constexpr int RESULT_HEADING_GAP = 3;
-    constexpr int RESULT_ROW_Y = RESULT_HEADING_Y + RESULT_HEADING_HEIGHT + RESULT_HEADING_GAP;
-    constexpr int RESULT_ROW_HEIGHT = 28;
+    constexpr auto ADD_BUTTON = FIRST_ACTION_BUTTON;
+    constexpr int ROW_Y       = 84;
+    constexpr int ROW_H       = 34;
+
+    constexpr int RESULT_HEADING_Y       = 79;
+    constexpr int RESULT_HEADING_HEIGHT  = 28;
+    constexpr int RESULT_HEADING_GAP     = 3;
+    constexpr int RESULT_ROW_Y           = RESULT_HEADING_Y + RESULT_HEADING_HEIGHT + RESULT_HEADING_GAP;
+    constexpr int RESULT_ROW_HEIGHT      = 28;
     constexpr int RESULT_ROW_TEXT_HEIGHT = RESULT_ROW_HEIGHT - 1;
-    constexpr int TIME_COLUMN_WIDTH = 108;
-    constexpr int LIST_X = menuGrid::BOTTOM_ACTION.x;
-    constexpr int LIST_WIDTH = menuGrid::BOTTOM_ACTION.width;
-    constexpr int LIST_TEXT_PADDING = 16;
-    constexpr int LIST_TEXT_X = LIST_X + LIST_TEXT_PADDING;
-    constexpr int LIST_TEXT_WIDTH = LIST_WIDTH - 2 * LIST_TEXT_PADDING;
-    constexpr int LIST_TEXT_RIGHT = LIST_TEXT_X + LIST_TEXT_WIDTH;
-    constexpr int LIST_BOTTOM = 227;
-    constexpr int ACTION_FOOTER_GAP = 2;
+    constexpr int TIME_COLUMN_WIDTH      = 108;
+    constexpr int LIST_X                 = menuGrid::BOTTOM_ACTION.x;
+    constexpr int LIST_WIDTH             = menuGrid::BOTTOM_ACTION.width;
+    constexpr int LIST_TEXT_PADDING      = 16;
+    constexpr int LIST_TEXT_X            = LIST_X + LIST_TEXT_PADDING;
+    constexpr int LIST_TEXT_WIDTH        = LIST_WIDTH - 2 * LIST_TEXT_PADDING;
+    constexpr int LIST_TEXT_RIGHT        = LIST_TEXT_X + LIST_TEXT_WIDTH;
+    constexpr int LIST_BOTTOM            = 227;
+    constexpr int ACTION_FOOTER_GAP      = 2;
+
     constexpr menuGrid::Cell ACTION_FOOTER{LIST_X, BUTTON_Y + BUTTON_H + ACTION_FOOTER_GAP, LIST_WIDTH, 22};
 
+    /** @return The zero-based index of the first entry on the given zero-based page. */
     constexpr std::size_t firstEntryIndex(std::size_t page) {
         return page * ROWS;
     }
 
+    /**
+     * @param row Zero-based row within the page.
+     * @param firstRowY Top edge of the first row in pixels.
+     * @param rowHeight Vertical distance between row tops in pixels.
+     * @return Top edge of the specified row in pixels.
+     */
     constexpr int rowY(std::size_t row, int firstRowY = ROW_Y, int rowHeight = ROW_H) {
         return firstRowY + static_cast<int>(row) * rowHeight;
     }
 
+    /**
+     * @param first Zero-based index of the first entry on the page.
+     * @param count Total number of entries.
+     * @return Number of populated rows on the page, capped at ROWS.
+     */
     std::size_t visibleRows(std::size_t first, std::size_t count);
-    std::size_t entryAt(int x, int y, std::size_t page, std::size_t count,
-                        int firstRowY = ROW_Y, int rowHeight = ROW_H);
+
+    /**
+     * @param x Horizontal touch coordinate in pixels.
+     * @param y Vertical touch coordinate in pixels.
+     * @param page Zero-based index of the current page.
+     * @param count Total number of entries.
+     * @param firstRowY Top edge of the first row in pixels.
+     * @param rowHeight Height of a row in pixels.
+     * @return Zero-based entry index at the touch position, or count if no populated row was touched.
+     */
+    std::size_t entryAt(int x, int y, std::size_t page, std::size_t count, int firstRowY = ROW_Y, int rowHeight = ROW_H);
+
+    /** @brief Draws a message in place of catalogue rows. */
     void drawEmptyListMessage(ST7796S::MSP4021& tft, const char* message);
 
+    /**
+     * @param x Horizontal touch coordinate in pixels.
+     * @param y Vertical touch coordinate in pixels.
+     * @param page Current zero-based page, updated when navigation succeeds.
+     * @param count Total number of entries.
+     * @return True when an available pagination control changed the page.
+     */
     bool changePageAt(int x, int y, std::size_t& page, std::size_t count);
+
+    /**
+     * @param x Horizontal touch coordinate in pixels.
+     * @param y Vertical touch coordinate in pixels.
+     * @param page Current zero-based page, updated by pagination.
+     * @param count Total number of entries.
+     * @param deleting Removal mode, toggled when the removal control is available and pressed.
+     * @return True when the page or removal mode changed.
+     */
     bool changeCatalogAt(int x, int y, std::size_t& page, std::size_t count, bool& deleting);
 
+    /** @brief Shortens UTF-8 text in place at character boundaries to fit the width in pixels with the current font. */
     void fitText(ST7796S::MSP4021& tft, std::string& text, int width);
+
+    /** @brief Draws a shortened copy of the text, left-aligned and vertically centered within the given area. */
     void drawFittedText(ST7796S::MSP4021& tft, const menuGrid::Cell& area, std::string text);
+
+    /**
+     * @param buffer Destination for the formatted count.
+     * @param size Buffer capacity in bytes, including the null terminator.
+     * @param count Count to display when available.
+     * @param unit Singular unit label. The formatter appends s for plural values.
+     * @param available Whether to display the count instead of a placeholder.
+     */
     void formatCount(char* buffer, std::size_t size, uint64_t count, const char* unit, bool available = true);
+
+    /** @return The player name with a turn-position prefix when the name is present and the game has multiple players. */
     std::string playerLabel(std::string name, unsigned position, unsigned count);
+
+    /** @return The weapon name with its label prefix, or emptyLabel when no weapon is selected. */
     std::string weaponLabel(const std::string& name, const char* emptyLabel = "");
+
+    /** @brief Right-aligns a duration in seconds within a results column, or draws a placeholder when unavailable. */
     void drawTimeColumn(ST7796S::MSP4021& tft, int right, int y, uint64_t ms, bool available = true);
+
+    /** @brief Right-aligns a heading above a results column of the specified width in pixels. */
     void drawTimeHeading(ST7796S::MSP4021& tft, int right, const char* label, int width = TIME_COLUMN_WIDTH);
+
+    /** @brief Draws the prefix followed by the duration in seconds in the footer. The input duration is in milliseconds. */
     void drawTimeSummary(ST7796S::MSP4021& tft, uint64_t ms, const char* prefix);
-    void refreshCatalogFrame(ST7796S::MSP4021& tft, const char* title, const char* prompt,
-                             bool fullRedraw, bool listChanged, bool promptChanged);
+
+    /** @brief Redraws the catalogue frame or refreshes only the list area and prompt flagged as changed. */
+    void refreshCatalogFrame(ST7796S::MSP4021& tft, const char* title, const char* prompt, bool fullRedraw, bool listChanged, bool promptChanged);
 
     /**
      * @brief Draws the screen background, header and empty list area.

@@ -41,9 +41,10 @@ namespace utilities::hash {
     /**
      * Validates and normalizes a SHA-256 hash string to lowercase.
      * @param input  Source SHA-256 hash.
-     * @param output Destination buffer.
+     * @param output Destination buffer. May be the same buffer as input.
      * @param size   Size of the destination buffer in bytes.
      * @return `true` when the normalized hash was successfully written, otherwise `false`.
+     * @note A non-null output with positive capacity is cleared on failure.
      */
     bool normalizeSha256Text(const char* input, char* output, size_t size);
 
@@ -90,7 +91,7 @@ namespace utilities::hash {
 
             /**
              * Adds data to the current SHA-256 computation.
-             * @param data Pointer to the input data.
+             * @param data Pointer to the input data, or nullptr when size is zero.
              * @param size Size of the input data in bytes.
              * @return `true` when the data was successfully processed, otherwise `false`.
              */
@@ -99,7 +100,7 @@ namespace utilities::hash {
             /**
              * Finalizes the current SHA-256 computation and writes the hexadecimal digest.
              * @param output Destination buffer.
-             * @param size Size of the destination buffer in bytes.
+             * @param size Destination capacity in bytes, at least SHA256_TEXT_SIZE.
              * @return `true` when the hash was successfully written, otherwise `false`.
              */
             bool finish(char* output, size_t size);

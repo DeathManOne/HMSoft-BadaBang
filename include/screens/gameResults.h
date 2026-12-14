@@ -33,16 +33,18 @@ namespace screens {
         enum class View { Ranking, Rounds, Intervals };
 
         std::vector<services::gameplay::PlayerResult> results;
-        std::size_t page = 0;
+        std::size_t page           = 0;
         std::size_t selectedPlayer = 0;
-        std::size_t roundPage = 0;
-        std::size_t selectedRound = 0;
-        std::size_t intervalPage = 0;
-        View view = View::Ranking;
-        unsigned rounds = 0;
-        services::gameplay::Mode mode = services::gameplay::Mode::FreeOrder;
+        std::size_t roundPage      = 0;
+        std::size_t selectedRound  = 0;
+        std::size_t intervalPage   = 0;
+        View view                  = View::Ranking;
+        unsigned rounds            = 0;
+
+        services::gameplay::Mode mode                   = services::gameplay::Mode::FreeOrder;
         services::gameplay::ArchiveStatus archiveStatus = services::gameplay::ArchiveStatus::Pending;
-        bool pageDirty = false;
+
+        bool pageDirty               = false;
         bool playerCounterSaveFailed = false;
         bool weaponCounterSaveFailed = false;
 
@@ -54,19 +56,28 @@ namespace screens {
 
     public:
         /** @brief Navigation result or request for an archive operation. */
-        enum class Action { None, Back, PageChanged, ViewChanged, RetryArchive, ClearHistory };
+        enum class Action {
+            None,         /**< No enabled control was pressed. */
+            Back,         /**< Leave the ranking and return to the game screen. */
+            PageChanged,  /**< Refresh the rows after pagination within the active view. */
+            ViewChanged,  /**< Redraw after moving between the ranking, round times, and intervals. */
+            RetryArchive, /**< Request another attempt to save the completed game. */
+            ClearHistory  /**< Request confirmation before clearing the archive so the game can be saved. */
+        };
         /**
          * @brief Loads the completed game's ranking and opens its first page.
          * @param state Final gameplay snapshot with round count and SD outcomes.
          * @note Passage details require the game's results to remain in memory.
          */
         void open(const services::gameplay::Snapshot& state);
+
         /**
          * @brief Stores the latest archive status for the ranking.
          * @param status Current archive write outcome.
          * @return True when the status changed.
          */
         bool setArchiveStatus(services::gameplay::ArchiveStatus status);
+
         /**
          * @brief Draws the active view or updates its changed rows and archive message.
          * @param tft Initialized display instance.
@@ -74,6 +85,7 @@ namespace screens {
          * @param archiveChanged Whether the ranking's archive controls and message need refreshing.
          */
         void draw(ST7796S::MSP4021& tft, bool fullRedraw, bool archiveChanged);
+
         /**
          * @brief Handles page and view navigation or identifies an archive command.
          * @param x Horizontal coordinate in pixels.

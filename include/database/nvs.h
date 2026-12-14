@@ -26,8 +26,16 @@
 #include <cstddef>
 #include <cstdint>
 
+/** @brief Persists HMSoft settings in the ESP32 non-volatile storage. */
 namespace database::nvs {
+    /** @brief Buffer capacity for a colon-separated BLE address, including its null terminator. */
     constexpr std::size_t BLUETOOTH_ADDRESS_TEXT_SIZE = 18;
+
+    /** @brief Maximum stored SSID length in bytes, excluding the null terminator. */
+    constexpr std::size_t WIFI_SSID_MAX_BYTES         = 32;
+
+    /** @brief Maximum stored Wi-Fi password length in bytes, excluding the null terminator. */
+    constexpr std::size_t WIFI_PASSWORD_MAX_BYTES     = 64;
 
     /**
      * Initializes the HMSoft NVS namespace.
@@ -38,12 +46,14 @@ namespace database::nvs {
 
     /** @return The stored automatic connection setting, or false if unavailable. */
     bool getBluetoothAutoConnect();
+
     /**
      * @brief Stores the automatic BLE connection setting.
      * @param enabled Whether automatic connection is enabled.
      * @return True when the value was written.
      */
     bool setBluetoothAutoConnect(bool enabled);
+
     /**
      * @brief Loads a stored BLE address of the expected length.
      * @param address Destination buffer for the null-terminated address.
@@ -51,6 +61,7 @@ namespace database::nvs {
      * @return True when the complete address was copied.
      */
     bool getBluetoothPeer(char* address, size_t size);
+
     /**
      * @brief Stores a BLE peer address.
      * @param address Null-terminated address to save.
@@ -58,16 +69,17 @@ namespace database::nvs {
      */
     bool setBluetoothPeer(const char* address);
 
+    /** @brief Touchscreen axis settings and affine coefficients for the normal display orientation. */
     struct TouchCalibration {
-        bool swapXY = false;
-        bool invertX = false;
-        bool invertY = false;
-        float coeffXA = 0.0f;
-        float coeffXB = 0.0f;
-        float coeffXC = 0.0f;
-        float coeffYA = 0.0f;
-        float coeffYB = 0.0f;
-        float coeffYC = 0.0f;
+        bool swapXY   = false; /**< Whether to exchange the touch axes. */
+        bool invertX  = false; /**< Whether to invert the X axis. */
+        bool invertY  = false; /**< Whether to invert the Y axis. */
+        float coeffXA = 0.0f;  /**< First linear coefficient for calibrated X. */
+        float coeffXB = 0.0f;  /**< Second linear coefficient for calibrated X. */
+        float coeffXC = 0.0f;  /**< Constant offset for calibrated X. */
+        float coeffYA = 0.0f;  /**< First linear coefficient for calibrated Y. */
+        float coeffYB = 0.0f;  /**< Second linear coefficient for calibrated Y. */
+        float coeffYC = 0.0f;  /**< Constant offset for calibrated Y. */
     };
 
     /**
@@ -95,12 +107,9 @@ namespace database::nvs {
      */
     bool getWifiSSID(char* buffer, size_t size);
 
-    constexpr std::size_t WIFI_SSID_MAX_BYTES = 32;
-    constexpr std::size_t WIFI_PASSWORD_MAX_BYTES = 64;
-
     /** @brief Network credentials stored together in one NVS entry. */
     struct WifiCredentials {
-        char ssid[WIFI_SSID_MAX_BYTES + 1] = {};         ///< Network name with space for its null terminator.
+        char ssid[WIFI_SSID_MAX_BYTES + 1]         = {}; ///< Network name with space for its null terminator.
         char password[WIFI_PASSWORD_MAX_BYTES + 1] = {}; ///< Password with space for its null terminator, or an empty string for an open network.
     };
 
@@ -110,6 +119,7 @@ namespace database::nvs {
      * @return True when the stored network name is nonempty and both strings fit their buffers.
      */
     bool getWifiCredentials(WifiCredentials& credentials);
+
     /**
      * @brief Writes the network name and password together.
      * @param credentials Credentials with a nonempty network name and null-terminated fields.
@@ -139,5 +149,4 @@ namespace database::nvs {
      * @return `true` when the value was stored, otherwise `false`.
      */
     bool setWifiBootMode(uint8_t mode);
-
 }

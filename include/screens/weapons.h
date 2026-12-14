@@ -31,26 +31,36 @@ namespace screens {
     /** @brief Renders the weapon catalogue and its management controls. */
     class Weapons final {
         std::vector<database::weapons::Weapon> entries;
-        std::size_t page = 0;
-        bool available = false;
-        bool deleting = false;
-        std::size_t selection = 0;
+        std::size_t page         = 0;
+        bool available           = false;
+        bool deleting            = false;
+        std::size_t selection    = 0;
         std::size_t previousPage = 0;
-        bool previousDeleting = false;
+        bool previousDeleting    = false;
 
         void drawEntries(ST7796S::MSP4021& tft) const;
 
     public:
         /** @brief Navigation result or request concerning the selected entry. */
-        enum class Action { None, Home, PageChanged, Add, Edit, Remove };
+        enum class Action {
+            None,        /**< No enabled control was pressed. */
+            Home,        /**< Return to the home screen. */
+            PageChanged, /**< Refresh the catalogue after pagination or a change in removal mode. */
+            Add,         /**< Open the form for a new weapon. */
+            Edit,        /**< Open the form for the selected weapon. */
+            Remove       /**< Ask for confirmation before removing the selected weapon. */
+        };
+
         /** @brief Reloads the catalogue from SD and opens its first page. */
         void open();
+
         /**
          * @brief Draws the catalogue or updates the changed rows and controls.
          * @param tft Initialized display instance.
          * @param fullRedraw Whether to repaint the entire screen.
          */
         void draw(ST7796S::MSP4021& tft, bool fullRedraw);
+
         /**
          * @brief Handles pagination, removal mode and entry selection.
          * @param x Horizontal coordinate in pixels.
@@ -58,9 +68,14 @@ namespace screens {
          * @return The selected action, or Action::None when no enabled control was pressed.
          */
         Action handleTouch(int x, int y);
+
         /** @return The zero-based catalogue index captured for Action::Edit or Action::Remove. */
         std::size_t selectedIndex() const { return selection; }
-        /** @return Selected entry. The reference remains valid until open() reloads the list. */
+
+        /**
+         * @pre handleTouch() returned Action::Edit or Action::Remove.
+         * @return Selected entry. The reference remains valid until open() reloads the list.
+         */
         const database::weapons::Weapon& selectedWeapon() const { return entries[selection]; }
     };
 }

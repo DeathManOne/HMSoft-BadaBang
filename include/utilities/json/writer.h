@@ -27,7 +27,10 @@
 #include <cstdint>
 
 namespace utilities::json {
-    /** @brief Allocation-free JSON object writer backed by a caller-owned buffer. */
+    /**
+     * @brief Allocation-free JSON object writer backed by a caller-owned buffer.
+     * @note A failed write invalidates the writer. Use complete() before consuming the generated text.
+     */
     class Writer {
         private:
             static constexpr size_t MAX_DEPTH = 8U;
@@ -60,7 +63,7 @@ namespace utilities::json {
 
             /**
              * Creates a JSON object.
-             * @param key Optional object key when creating a nested object.
+             * @param key Null for the root object, or a null-terminated property name for a nested object.
              * @return `true` when the object was started successfully, otherwise `false`.
              */
             bool beginObject(const char* key = nullptr);
@@ -114,7 +117,7 @@ namespace utilities::json {
 
             /**
              * Returns the length of the generated JSON.
-             * @return Generated JSON length, or zero until complete() returns `true`.
+             * @return Generated JSON length in bytes, excluding the null terminator, or zero when incomplete.
              */
             size_t length() const;
     };

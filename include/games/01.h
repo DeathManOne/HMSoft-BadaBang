@@ -25,8 +25,9 @@
 
 #include "core/game.h"
 
-/** @brief Game mode that records each configured target once per turn. */
+/** @brief Accepts the first hit on each configured target in any order. */
 class gameMode01 : public game {
     public:
+        /** @copydoc game::game(int) */
         explicit gameMode01(int countTargets);
 };

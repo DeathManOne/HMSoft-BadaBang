@@ -28,10 +28,15 @@
 namespace utilities::targetMask {
     static_assert(COUNT_TARGET <= std::numeric_limits<unsigned>::digits, "Target mask is too small");
 
+    /** @return True when target is a one-based number in the configured range. */
     constexpr bool isValidTarget(int target) {
         return target >= 1 && target <= COUNT_TARGET;
     }
 
+    /**
+     * @param target One-based target number.
+     * @return The corresponding bit mask, with target one in the least significant bit, or zero for an invalid target.
+     */
     constexpr unsigned bitForTarget(int target) {
         return isValidTarget(target) ? 1U << (target - 1) : 0U;
     }

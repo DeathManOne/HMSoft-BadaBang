@@ -29,13 +29,20 @@ namespace services::gameplay {
         FreeOrder, ///< Mode 01 accepts the first hit on each target in any order.
         Ordered    ///< Mode 02 accepts targets in ascending order.
     };
+
     /**
      * @brief Maps a game mode to its touchscreen and archive identifier.
      * @param mode Rules selected for the game.
      * @return The two-character identifier, either "01" or "02".
      */
-    inline const char* modeCode(Mode mode) { return mode == Mode::Ordered ? "02" : "01"; }
+    inline const char* modeCode(Mode mode) {
+        return mode == Mode::Ordered ? "02" : "01";
+    }
 
+    /**
+     * @param mode Currently selected mode.
+     * @return The other supported game mode.
+     */
     constexpr Mode nextMode(Mode mode) {
         return mode == Mode::FreeOrder ? Mode::Ordered : Mode::FreeOrder;
     }

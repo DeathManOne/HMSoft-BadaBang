@@ -25,16 +25,15 @@
 
 #include "database/nvs.h"
 
+/** @brief Loads and saves touchscreen calibration and BLE configuration. */
 namespace services::settings {
     /** @brief Touch orientation and affine coefficients for the normal display orientation. */
     using Calibration = database::nvs::TouchCalibration;
 
     /** @brief Persisted BLE client configuration. */
     struct Bluetooth {
-        /** @brief Whether automatic connection is enabled. */
-        bool autoConnect = false;
-        /** @brief Null-terminated peer address, or an empty string when unavailable. */
-        char peer[database::nvs::BLUETOOTH_ADDRESS_TEXT_SIZE] = {};
+        bool autoConnect = false;                                   /**< Whether automatic connection is enabled. */
+        char peer[database::nvs::BLUETOOTH_ADDRESS_TEXT_SIZE] = {}; /**< Null-terminated peer address, or an empty string when unavailable. */
     };
 
     /**
@@ -43,20 +42,24 @@ namespace services::settings {
      * @return True when a calibration was loaded.
      */
     bool getTouchCalibration(Calibration& calibration);
+
     /**
      * @brief Stores the calibration for the normal display orientation.
      * @param calibration Coefficients and orientation flags to save.
      * @return True when storage reports success.
      */
     bool setTouchCalibration(const Calibration& calibration);
+
     /** @return Saved BLE configuration with automatic connection off and no peer as defaults. */
     Bluetooth bluetooth();
+
     /**
      * @brief Stores the automatic BLE connection setting.
      * @param enabled Whether automatic connection is enabled.
      * @return True when storage reports success.
      */
     bool setBluetoothAutoConnect(bool enabled);
+
     /**
      * @brief Stores the address of the last successfully connected BLE peripheral.
      * @param address Null-terminated peer address in XX:XX:XX:XX:XX:XX format.

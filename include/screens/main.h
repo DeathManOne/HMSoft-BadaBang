@@ -34,13 +34,13 @@ namespace screens {
     class Main final {
         services::gameplay::Snapshot previousState;
         unsigned long previousTotalMs = 0;
-        bool previousTotalAvailable = false;
-        bool previousConnected = false;
-        bool previousTargetSignal = false;
-        bool previousRunning = false;
-        const char* previousAction = "";
-        bool previousActionEnabled = false;
-        bool previousShowResults = false;
+        bool previousTotalAvailable   = false;
+        bool previousConnected        = false;
+        bool previousTargetSignal     = false;
+        bool previousRunning          = false;
+        const char* previousAction    = "";
+        bool previousActionEnabled    = false;
+        bool previousShowResults      = false;
 
     public:
         /**
@@ -56,9 +56,12 @@ namespace screens {
          * @param setupNeedsRefresh Whether the player and equipment selection must be refreshed before replay.
          * @param fullRedraw Whether the previous screen contents must be replaced.
          */
-        void draw(ST7796S::MSP4021& tft, const services::gameplay::Snapshot& state, bool connected,
-                  bool running, unsigned long liveElapsedMs, bool touchReady, bool targetSignal, const char* reconnectStatus,
-                  bool setupNeedsRefresh, bool fullRedraw);
+        void draw(ST7796S::MSP4021& tft,  const services::gameplay::Snapshot& state,
+            bool connected,         bool running,      unsigned long liveElapsedMs,
+            bool touchReady,        bool targetSignal, const char* reconnectStatus,
+            bool setupNeedsRefresh, bool fullRedraw
+        );
+
         /**
          * @brief Tests whether the touchscreen coordinates fall inside the action button.
          * @param x Horizontal coordinate in pixels.
@@ -66,6 +69,7 @@ namespace screens {
          * @return True if the displayed action button is enabled and contains the touch.
          */
         bool handleTouch(int x, int y) const;
+
         /**
          * @brief Checks the shared Home and Cancel game hit area.
          * @param x Horizontal coordinate in pixels.
@@ -73,6 +77,7 @@ namespace screens {
          * @return True when the coordinates fall inside the header button.
          */
         bool handleHomeTouch(int x, int y) const;
+
         /**
          * @brief Checks the area used by Results after the final passage.
          * @param x Horizontal coordinate in pixels.

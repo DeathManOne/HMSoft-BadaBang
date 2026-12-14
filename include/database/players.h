@@ -28,30 +28,46 @@
 #include <string>
 #include <vector>
 
+/** @brief Reads and updates the JSON player roster. */
 namespace database::players {
+    /** @brief Maximum length of each name field in bytes. */
     constexpr std::size_t MAX_NAME_BYTES = 63;
-    constexpr char ROSTER_KEY[] = "players";
-    constexpr char EMPTY_ROSTER[] = "{\"players\":[]}";
 
+    /** @brief JSON key for the player array. */
+    constexpr char ROSTER_KEY[]          = "players";
+
+    /** @brief JSON document representing an empty roster. */
+    constexpr char EMPTY_ROSTER[]        = "{\"players\":[]}";
+
+    /**
+     * @param firstname First name to check.
+     * @param lastname Last name to check.
+     * @return True when either name is nonempty.
+     */
     inline bool hasRequiredName(const std::string& firstname, const std::string& lastname) {
         return !firstname.empty() || !lastname.empty();
     }
 
     /** @brief Player names from the editor. At least one of firstname and lastname must be present. */
     struct Draft {
-        std::string firstname;
-        std::string lastname;
-        std::string surname; /**< Optional nickname. */
+        std::string firstname; /**< First name, which may be empty when a last name is supplied. */
+        std::string lastname;  /**< Last name, which may be empty when a first name is supplied. */
+        std::string surname;   /**< Optional nickname. */
     };
 
+    /**
+     * @brief Checks whether a draft meets the roster's name requirements.
+     * @param draft Names and optional nickname to validate.
+     * @return True when at least one of the first and last names is supplied and each field fits MAX_NAME_BYTES.
+     */
     bool isValidDraft(const Draft& draft);
 
     /** @brief A registered player loaded from the roster. */
     struct Player {
-        uint64_t id;
-        std::string firstname;
-        std::string lastname;
-        std::string surname;
+        uint64_t id;              /**< Player ID used in the roster and game archive. */
+        std::string firstname;    /**< Stored first name. */
+        std::string lastname;     /**< Stored last name. */
+        std::string surname;      /**< Optional nickname. */
         uint64_t countGamePlayed; /**< Number of completed rounds stored in count_game_played. */
     };
 
@@ -62,11 +78,13 @@ namespace database::players {
      * @return True when the roster is valid.
      */
     bool parse(const char* content, std::vector<Player>& players);
+
     /**
      * @param player Player to format.
      * @return Last name followed by first name, with the nickname in parentheses when present.
      */
     std::string displayName(const Player& player);
+
     /**
      * @brief Adds a player with a new ID and a zero round counter.
      * @param content Existing roster JSON to update.
@@ -75,6 +93,7 @@ namespace database::players {
      * @return True when the updated roster is valid.
      */
     bool append(std::string& content, const Draft& draft, std::vector<Player>& players);
+
     /**
      * @brief Increments the round counter of each specified player.
      * @param content Roster JSON. Modified only on success.
@@ -82,8 +101,8 @@ namespace database::players {
      * @param players Output roster. Modified only on success.
      * @return True when all requested counters were incremented.
      */
-    bool incrementRoundCounts(std::string& content, const std::vector<uint64_t>& participantIds,
-                              std::vector<Player>& players);
+    bool incrementRoundCounts(std::string& content, const std::vector<uint64_t>& participantIds, std::vector<Player>& players);
+
     /**
      * @brief Replaces an active player entry with a deletion record that reserves its ID.
      * @param content Roster JSON to update.
@@ -92,6 +111,7 @@ namespace database::players {
      * @return True when the player was removed from the roster.
      */
     bool remove(std::string& content, uint64_t id, std::vector<Player>& players);
+
     /**
      * @brief Changes a player's names while preserving their ID and round counter.
      * @param content Roster JSON to update.
@@ -101,6 +121,7 @@ namespace database::players {
      * @return True when the updated roster is valid.
      */
     bool update(std::string& content, uint64_t id, const Draft& draft, std::vector<Player>& players);
+
     /**
      * @brief Clears active entries while retaining the highest positive ID for future allocations.
      * @param content Roster JSON to update.

@@ -27,10 +27,20 @@
 
 namespace ST7796S { class MSP4021; }
 
+/** @brief Shared TFT colors encoded in the display's 16-bit format. */
 namespace screens::palette {
+    /** @return Screen background color. */
     uint16_t background(ST7796S::MSP4021& tft);
+
+    /** @return Default fill color for buttons and panels. */
     uint16_t tile(ST7796S::MSP4021& tft);
+
+    /** @return Default foreground color for text. */
     uint16_t text(ST7796S::MSP4021& tft);
+
+    /** @return Highlight color for primary actions and selected elements. */
     uint16_t accent(ST7796S::MSP4021& tft);
+
+    /** @return Fill color for controls that delete or clear data. */
     uint16_t destructive(ST7796S::MSP4021& tft);
 }

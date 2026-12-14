@@ -28,67 +28,89 @@
 namespace ST7796S { class MSP4021; }
 
 namespace screens {
-    /** @brief Renders the device settings and data management pages. */
+    /** @brief Renders the device, data management, and firmware update settings pages. */
     class Settings final {
-        bool previousAutoConnect = false;
-        bool previousSaveFailed = false;
-        bool previousSdMounted = false;
-        bool previousAutoWifi = false;
+        bool previousAutoConnect     = false;
+        bool previousSaveFailed      = false;
+        bool previousSdMounted       = false;
+        bool previousAutoWifi        = false;
         bool previousUpdateAvailable = false;
         const char* calibrationLabel = "Calibrate touchscreen";
-        const char* sdLabel = "Remount SD card";
-        const char* dataStatus = nullptr;
-        const char* updateStatus = nullptr;
-        bool updateAvailable = false;
-        bool statusMessageDirty = false;
+        const char* sdLabel          = "Remount SD card";
+        const char* dataStatus       = nullptr;
+        const char* updateStatus     = nullptr;
+        bool updateAvailable         = false;
+        bool statusMessageDirty      = false;
         std::string archiveUsage;
-        bool calibrationLabelDirty = false;
-        bool sdLabelDirty = false;
+        bool calibrationLabelDirty   = false;
+        bool sdLabelDirty            = false;
+
         enum class Page { Device, Data, Updates };
+
         bool hasPreviousPage() const { return page != Page::Device; }
         bool hasNextPage() const { return page != Page::Updates; }
+
         Page page = Page::Device;
         Page previousPage = Page::Device;
 
     public:
         /** @brief Navigation result or request for an operation on the current page. */
-        enum class Action { None, Home, PageChanged, ToggleAutoConnect, Calibrate, RemountSd, TestTargets,
-                            ClearWeapons, ClearPlayers, ClearHistory, ClearStats, FirmwareUpdate, ConfigureWifi,
-                            ToggleAutoWifi, InstallFirmware };
+        enum class Action {
+            None,              /**< No enabled control was pressed. */
+            Home,              /**< Return to the home screen. */
+            PageChanged,       /**< Redraw after moving to the previous or next settings page. */
+            ToggleAutoConnect, /**< Toggle automatic BLE connection. */
+            Calibrate,         /**< Start touchscreen calibration. */
+            RemountSd,         /**< Remount the SD card. */
+            TestTargets,       /**< Open the target test screen. */
+            ClearWeapons,      /**< Request confirmation before deleting all weapons. */
+            ClearPlayers,      /**< Request confirmation before deleting all players. */
+            ClearHistory,      /**< Request confirmation before clearing the game archive. */
+            ClearStats,        /**< Request confirmation before resetting all statistics. */
+            FirmwareUpdate,    /**< Check for a newer firmware version. */
+            ConfigureWifi,     /**< Open the Wi-Fi setup screen. */
+            ToggleAutoWifi,    /**< Toggle automatic Wi-Fi connection at startup. */
+            InstallFirmware    /**< Install the available firmware update. */
+        };
 
         /**
          * @brief Updates the calibration button label on the device page.
          * @param label Text that must remain valid until replaced.
          */
         void setCalibrationStatus(const char* label);
+
         /**
          * @brief Updates the SD remount button label on the device page.
          * @param label Text that must remain valid until replaced.
          */
         void setSdStatus(const char* label);
+
         /**
          * @brief Sets the data management message shown in place of archive usage.
          * @param label Text that must remain valid until replaced, or nullptr to show archive usage.
          */
         void setDataStatus(const char* label) { dataStatus = label; statusMessageDirty = true; }
+
         /**
          * @brief Updates the status and installation control on the updates page.
          * @param label Text that remains valid until replaced, or nullptr to clear it.
          * @param available Whether an update is ready to install.
          */
         void setUpdateStatus(const char* label, bool available) {
-            updateStatus = label;
+            updateStatus       = label;
             statusMessageDirty = true;
-            updateAvailable = available;
+            updateAvailable    = available;
         }
+
         /**
          * @brief Stores a copy of the archive usage label for the data management page.
          * @param label Null-terminated text to display when no operation message is set.
          */
         void setArchiveUsage(const char* label) {
-            archiveUsage = label;
+            archiveUsage       = label;
             statusMessageDirty = true;
         }
+
         /**
          * @brief Draws the active settings page and refreshes changed controls.
          * @param tft Initialized display instance.
@@ -98,8 +120,8 @@ namespace screens {
          * @param autoWifi Whether Wi-Fi connects automatically at startup.
          * @param fullRedraw Whether to repaint the entire screen.
          */
-        void draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveFailed, bool sdMounted,
-                  bool autoWifi, bool fullRedraw);
+        void draw(ST7796S::MSP4021& tft, bool autoConnect, bool saveFailed, bool sdMounted, bool autoWifi, bool fullRedraw);
+
         /**
          * @brief Changes pages or identifies the control pressed on the active page.
          * @param x Horizontal coordinate in pixels.

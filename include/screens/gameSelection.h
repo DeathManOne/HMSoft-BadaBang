@@ -31,21 +31,34 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Renders setup for the mode, player order, round count and equipment selection. */
     class GameSelection final {
-        unsigned previousRounds = 0;
+        unsigned previousRounds      = 0;
         unsigned previousPlayerCount = 0;
-        unsigned previousPlayerSlot = 0;
+        unsigned previousPlayerSlot  = 0;
         std::string previousPlayer;
         bool previousCanSelectPlayer = false;
-        bool previousCanAddPlayer = false;
-        bool previousCanAddRound = false;
+        bool previousCanAddPlayer    = false;
+        bool previousCanAddRound     = false;
+
         services::gameplay::Mode previousMode = services::gameplay::Mode::FreeOrder;
         std::string previousWeapon;
         bool previousCanSelectWeapon = false;
 
     public:
         /** @brief Setup control selected on the touchscreen. */
-        enum class Action { None, Back, ChangeMode, FewerRounds, MoreRounds, FewerPlayers, MorePlayers,
-                            PreviousPlayer, NextPlayer, PreviousWeapon, NextWeapon, Continue };
+        enum class Action {
+            None,           /**< No enabled control was pressed. */
+            Back,           /**< Return to the previous player slot or leave setup. */
+            ChangeMode,     /**< Switch between free and ordered play. */
+            FewerRounds,    /**< Decrease the configured number of rounds. */
+            MoreRounds,     /**< Increase the configured number of rounds. */
+            FewerPlayers,   /**< Decrease the configured number of players. */
+            MorePlayers,    /**< Increase the configured number of players. */
+            PreviousPlayer, /**< Browse backward through eligible player options. */
+            NextPlayer,     /**< Browse forward through eligible player options. */
+            PreviousWeapon, /**< Browse backward through weapon options. */
+            NextWeapon,     /**< Browse forward through weapon options. */
+            Continue        /**< Confirm the current player and advance to the next slot or the game screen. */
+        };
 
         /**
          * @brief Draws the setup and refreshes the controls whose values have changed.
@@ -62,10 +75,15 @@ namespace screens {
          * @param fullRedraw Whether to repaint the entire screen.
          * @param mode Selected game mode.
          */
-        void draw(ST7796S::MSP4021& tft, unsigned rounds, unsigned playerCount, unsigned playerSlot,
-                  const std::string& player, bool canSelectPlayer,
-                  bool canAddPlayer, bool canAddRound,
-                  const std::string& weapon, bool canSelectWeapon, bool fullRedraw, services::gameplay::Mode mode);
+        void draw(
+            ST7796S::MSP4021& tft,     unsigned rounds,
+            unsigned playerCount,      unsigned playerSlot,
+            const std::string& player, bool canSelectPlayer,
+            bool canAddPlayer,         bool canAddRound,
+            const std::string& weapon, bool canSelectWeapon,
+            bool fullRedraw,           services::gameplay::Mode mode
+        );
+
         /**
          * @brief Identifies the control at the given coordinates. The caller checks whether the action is available.
          * @param x Horizontal coordinate in pixels.
