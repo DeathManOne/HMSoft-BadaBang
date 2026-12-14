@@ -67,7 +67,10 @@ namespace screens::catalogLayout {
 
     constexpr menuGrid::Cell ACTION_FOOTER{LIST_X, BUTTON_Y + BUTTON_H + ACTION_FOOTER_GAP, LIST_WIDTH, 22};
 
-    /** @return The zero-based index of the first entry on the given zero-based page. */
+    /**
+     * @param page Zero-based page index.
+     * @return The zero-based index of the first entry on the given zero-based page.
+     */
     constexpr std::size_t firstEntryIndex(std::size_t page) {
         return page * ROWS;
     }
@@ -100,7 +103,11 @@ namespace screens::catalogLayout {
      */
     std::size_t entryAt(int x, int y, std::size_t page, std::size_t count, int firstRowY = ROW_Y, int rowHeight = ROW_H);
 
-    /** @brief Draws a message in place of catalogue rows. */
+    /**
+     * @brief Draws a message in place of catalogue rows.
+     * @param tft Display used to draw the message.
+     * @param message Null-terminated text to display.
+     */
     void drawEmptyListMessage(ST7796S::MSP4021& tft, const char* message);
 
     /**
@@ -122,10 +129,20 @@ namespace screens::catalogLayout {
      */
     bool changeCatalogAt(int x, int y, std::size_t& page, std::size_t count, bool& deleting);
 
-    /** @brief Shortens UTF-8 text in place at character boundaries to fit the width in pixels with the current font. */
+    /**
+     * @brief Shortens UTF-8 text in place at character boundaries to fit the width in pixels with the current font.
+     * @param tft Display whose current font is used to measure the text.
+     * @param text UTF-8 text to shorten in place.
+     * @param width Available width in pixels.
+     */
     void fitText(ST7796S::MSP4021& tft, std::string& text, int width);
 
-    /** @brief Draws a shortened copy of the text, left-aligned and vertically centered within the given area. */
+    /**
+     * @brief Draws a shortened copy of the text, left-aligned and vertically centered within the given area.
+     * @param tft Display used to render the text.
+     * @param area Text bounds in pixels.
+     * @param text UTF-8 text to display.
+     */
     void drawFittedText(ST7796S::MSP4021& tft, const menuGrid::Cell& area, std::string text);
 
     /**
@@ -137,22 +154,57 @@ namespace screens::catalogLayout {
      */
     void formatCount(char* buffer, std::size_t size, uint64_t count, const char* unit, bool available = true);
 
-    /** @return The player name with a turn-position prefix when the name is present and the game has multiple players. */
+    /**
+     * @param name Player display name.
+     * @param position One-based position in the turn order.
+     * @param count Number of players in the game.
+     * @return The player name with a turn-position prefix when the name is present and the game has multiple players.
+     */
     std::string playerLabel(std::string name, unsigned position, unsigned count);
 
-    /** @return The weapon name with its label prefix, or emptyLabel when no weapon is selected. */
+    /**
+     * @param name Selected weapon name, or an empty string.
+     * @param emptyLabel Label to use when no weapon is selected.
+     * @return The weapon name with its label prefix, or emptyLabel when no weapon is selected.
+     */
     std::string weaponLabel(const std::string& name, const char* emptyLabel = "");
 
-    /** @brief Right-aligns a duration in seconds within a results column, or draws a placeholder when unavailable. */
+    /**
+     * @brief Right-aligns a duration in seconds within a results column, or draws a placeholder when unavailable.
+     * @param tft Display used to render the duration.
+     * @param right Right edge of the column in pixels.
+     * @param y Top edge of the row in pixels.
+     * @param ms Duration in milliseconds.
+     * @param available Whether the duration is available.
+     */
     void drawTimeColumn(ST7796S::MSP4021& tft, int right, int y, uint64_t ms, bool available = true);
 
-    /** @brief Right-aligns a heading above a results column of the specified width in pixels. */
+    /**
+     * @brief Right-aligns a heading above a results column of the specified width in pixels.
+     * @param tft Display used to render the heading.
+     * @param right Right edge of the column in pixels.
+     * @param label Null-terminated heading.
+     * @param width Heading width in pixels.
+     */
     void drawTimeHeading(ST7796S::MSP4021& tft, int right, const char* label, int width = TIME_COLUMN_WIDTH);
 
-    /** @brief Draws the prefix followed by the duration in seconds in the footer. The input duration is in milliseconds. */
+    /**
+     * @brief Draws the prefix followed by the duration in seconds in the footer. The input duration is in milliseconds.
+     * @param tft Display used to draw the footer.
+     * @param ms Duration in milliseconds.
+     * @param prefix Null-terminated text preceding the duration.
+     */
     void drawTimeSummary(ST7796S::MSP4021& tft, uint64_t ms, const char* prefix);
 
-    /** @brief Redraws the catalogue frame or refreshes only the list area and prompt flagged as changed. */
+    /**
+     * @brief Redraws the catalogue frame or refreshes only the list area and prompt flagged as changed.
+     * @param tft Display used to render the frame.
+     * @param title Screen title used for a full redraw.
+     * @param prompt Optional prompt text, or nullptr.
+     * @param fullRedraw Whether to repaint the frame.
+     * @param listChanged Whether to clear the list area during a partial redraw.
+     * @param promptChanged Whether to refresh the prompt during a partial redraw.
+     */
     void refreshCatalogFrame(ST7796S::MSP4021& tft, const char* title, const char* prompt, bool fullRedraw, bool listChanged, bool promptChanged);
 
     /**
@@ -164,10 +216,16 @@ namespace screens::catalogLayout {
      */
     void drawFrame(ST7796S::MSP4021& tft, const char* title, const char* prompt, const char* navigationLabel);
 
-    /** @brief Clears the entire list area on the display. */
+    /**
+     * @brief Clears the entire list area on the display.
+     * @param tft Display whose list area is cleared.
+     */
     void clearList(ST7796S::MSP4021& tft);
 
-    /** @brief Clears the result rows below the column headings. */
+    /**
+     * @brief Clears the result rows below the column headings.
+     * @param tft Display whose result rows are cleared.
+     */
     void clearResultRows(ST7796S::MSP4021& tft);
 
     /**

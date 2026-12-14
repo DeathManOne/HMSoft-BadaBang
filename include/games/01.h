@@ -28,6 +28,9 @@
 /** @brief Accepts the first hit on each configured target in any order. */
 class gameMode01 : public game {
     public:
-        /** @copydoc game::game(int) */
+        /**
+         * @brief Creates a free-order game.
+         * @param countTargets Number of targets, numbered from one.
+         */
         explicit gameMode01(int countTargets);
 };

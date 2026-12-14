@@ -28,7 +28,10 @@
 #include <string>
 
 namespace utilities::text {
-    /** @return True when value is an ASCII digit from 0 to 9. */
+    /**
+     * @param value Character to test.
+     * @return True when value is an ASCII digit from 0 to 9.
+     */
     constexpr bool isDecimalDigit(char value) {
         return value >= '0' && value <= '9';
     }
@@ -46,7 +49,10 @@ namespace utilities::text {
                 : '\0';
     }
 
-    /** @return The numeric value of an ASCII hexadecimal digit in either case, or -1 for any other character. */
+    /**
+     * @param digit Character to decode.
+     * @return The numeric value of an ASCII hexadecimal digit in either case, or -1 for any other character.
+     */
     inline int hexDigitValue(char digit) {
         if (isDecimalDigit(digit))        { return digit - '0'; }
         if (digit >= 'A' && digit <= 'F') { return digit - 'A' + 10; }

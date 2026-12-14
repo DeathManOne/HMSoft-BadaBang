@@ -28,7 +28,10 @@
 namespace utilities::targetMask {
     static_assert(COUNT_TARGET <= std::numeric_limits<unsigned>::digits, "Target mask is too small");
 
-    /** @return True when target is a one-based number in the configured range. */
+    /**
+     * @param target Target number to test.
+     * @return True when target is a one-based number in the configured range.
+     */
     constexpr bool isValidTarget(int target) {
         return target >= 1 && target <= COUNT_TARGET;
     }

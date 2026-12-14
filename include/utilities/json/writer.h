@@ -28,7 +28,7 @@
 
 namespace utilities::json {
     /**
-     * @brief Allocation-free JSON object writer backed by a caller-owned buffer.
+     * @brief Allocation-free JSON writer backed by a caller-owned buffer.
      * @note A failed write invalidates the writer. Use complete() before consuming the generated text.
      */
     class Writer {
@@ -110,7 +110,7 @@ namespace utilities::json {
 
             /**
              * Indicates whether the generated JSON is complete and valid.
-             * @return `true` when the root object is complete and the Writer remains valid,
+             * @return `true` when the root value is complete and the Writer remains valid,
              * otherwise `false`.
              */
             bool complete() const;

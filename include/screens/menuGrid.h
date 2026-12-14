@@ -78,12 +78,28 @@ namespace screens::menuGrid {
         return {BOTTOM_ACTION.x + index * (TARGET_WIDTH + TARGET_GAP), y, TARGET_WIDTH, 62};
     }
 
-    /** @brief Fills a button with the given color and centers its label. */
+    /**
+     * @brief Fills a button with the given color and centers its label.
+     * @param tft Display used to draw the button.
+     * @param cell Button bounds in pixels.
+     * @param color Button fill color.
+     * @param text Null-terminated label.
+     */
     void drawButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
 
-    /** @brief Draws the button when text is provided, or clears its area when text is nullptr. */
+    /**
+     * @brief Draws the button when text is provided, or clears its area when text is nullptr.
+     * @param tft Display used to draw or clear the button.
+     * @param cell Button bounds in pixels.
+     * @param color Button fill color when visible.
+     * @param text Null-terminated label, or nullptr to clear the area.
+     */
     void drawOptionalButton(ST7796S::MSP4021& tft, const Cell& cell, uint16_t color, const char* text);
 
-    /** @brief Draws the left-aligned screen title and selects the title font. */
+    /**
+     * @brief Draws the left-aligned screen title and selects the title font.
+     * @param tft Display used to draw the title.
+     * @param title Null-terminated title text.
+     */
     void drawTitle(ST7796S::MSP4021& tft, const char* title);
 }
