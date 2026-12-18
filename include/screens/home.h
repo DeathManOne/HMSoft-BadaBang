@@ -28,11 +28,10 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Renders the home menu and the Bluetooth link and target signal indicators. */
     class Home final {
-        bool previousConnected = false;
+        bool previousConnected          = false;
         bool previousTouchReady         = false;
         bool previousAutoConnectPending = false;
         bool previousTargetSignal       = false;
-
     public:
         /** @brief Actions requested by the home screen controls. */
         enum class Action {

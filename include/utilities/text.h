@@ -32,9 +32,7 @@ namespace utilities::text {
      * @param value Character to test.
      * @return True when value is an ASCII digit from 0 to 9.
      */
-    constexpr bool isDecimalDigit(char value) {
-        return value >= '0' && value <= '9';
-    }
+    constexpr bool isDecimalDigit(char value) { return value >= '0' && value <= '9'; }
 
     /**
      * @param value Numeric value of the digit.

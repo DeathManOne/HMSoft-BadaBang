@@ -74,7 +74,6 @@ namespace screens {
          * @param milliJoules Energy in millijoules, or zero when unspecified.
          */
         void setEnergy(uint32_t milliJoules);
-
     public:
         /** @return True when the form edits an existing catalogue entry. */
         bool isEditing() const { return editing; }

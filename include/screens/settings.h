@@ -50,12 +50,12 @@ namespace screens {
 
         /** @brief Tests whether a settings page precedes the current page. */
         bool hasPreviousPage() const { return page != Page::Device; }
+
         /** @brief Tests whether a settings page follows the current page. */
         bool hasNextPage() const { return page != Page::Updates; }
 
         Page page = Page::Device;
         Page previousPage = Page::Device;
-
     public:
         /** @brief Navigation result or request for an operation on the current page. */
         enum class Action {

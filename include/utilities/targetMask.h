@@ -32,15 +32,11 @@ namespace utilities::targetMask {
      * @param target Target number to test.
      * @return True when target is a one-based number in the configured range.
      */
-    constexpr bool isValidTarget(int target) {
-        return target >= 1 && target <= COUNT_TARGET;
-    }
+    constexpr bool isValidTarget(int target) { return target >= 1 && target <= COUNT_TARGET; }
 
     /**
      * @param target One-based target number.
      * @return The corresponding bit mask, with target one in the least significant bit, or zero for an invalid target.
      */
-    constexpr unsigned bitForTarget(int target) {
-        return isValidTarget(target) ? 1U << (target - 1) : 0U;
-    }
+    constexpr unsigned bitForTarget(int target) { return isValidTarget(target) ? 1U << (target - 1) : 0U; }
 }

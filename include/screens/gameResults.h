@@ -55,22 +55,25 @@ namespace screens {
          * @param fullRedraw Whether to repaint the frame and headings.
          */
         void drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw) const;
+
         /**
          * @brief Renders the selected passage's interval series.
          * @param tft Display used to render the view.
          * @param fullRedraw Whether to repaint the frame and headings.
          */
         void drawIntervals(ST7796S::MSP4021& tft, bool fullRedraw) const;
+
         /**
          * @brief Refreshes the archive status and recovery controls.
          * @param tft Display used to render the controls.
          */
         void drawArchiveStatus(ST7796S::MSP4021& tft) const;
+
         /** @brief Returns the ranking entry at the selected player index. Requires a valid selection. */
         const services::gameplay::PlayerResult& selectedPlayerResult() const;
+
         /** @brief Returns the selected passage, or nullptr if its passage index is unavailable. */
         const services::gameplay::PassageResult* selectedPassage() const;
-
     public:
         /** @brief Navigation result or request for an archive operation. */
         enum class Action {
@@ -81,6 +84,7 @@ namespace screens {
             RetryArchive, /**< Request another attempt to save the completed game. */
             ClearHistory  /**< Request confirmation before clearing the archive so the game can be saved. */
         };
+
         /**
          * @brief Loads the completed game's ranking and opens its first page.
          * @param state Final gameplay snapshot with round count and SD outcomes.

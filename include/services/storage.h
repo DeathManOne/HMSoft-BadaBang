@@ -219,10 +219,7 @@ namespace services::storage {
      * @param backupBytes Optional destination for the backup size, or nullptr to skip it.
      * @return False when the card is unavailable. A missing file can report a size of zero.
      */
-    bool gameHistorySizes(
-        std::size_t& archiveBytes,
-        std::size_t* backupBytes = nullptr
-    );
+    bool gameHistorySizes(std::size_t& archiveBytes, std::size_t* backupBytes = nullptr );
 
     /**
      * @brief Resets catalogue counters and empties the game archive while keeping catalogue entries.

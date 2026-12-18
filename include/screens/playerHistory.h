@@ -51,7 +51,6 @@ namespace screens {
 
         /** @brief Returns loaded interval details, or nullptr when unavailable. */
         const services::gameplay::PassageResult* selectedIntervals() const;
-
     public:
         /** @brief Navigation result for the list or passage detail view. */
         enum class Action {

@@ -42,7 +42,6 @@ namespace screens {
          * @param storageStatus Current SD card and roster status.
          */
         void drawEntries(ST7796S::MSP4021& tft, services::storage::Status storageStatus) const;
-
     public:
         /** @brief Navigation result or request concerning the selected player. */
         enum class Action {

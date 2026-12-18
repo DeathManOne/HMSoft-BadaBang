@@ -51,19 +51,22 @@ namespace utilities::json {
              * @param key Property name, or nullptr for the root value.
              * @return True when writing the value may proceed.
              */
-            bool _beforeValue    (const char* key);
+            bool _beforeValue(const char* key);
+
             /**
              * @brief Appends a single character while preserving null termination.
              * @param value Character to append.
              * @return True when the character was appended.
              */
-            bool _append         (char value);
+            bool _append(char value);
+
             /**
              * @brief Appends a null-terminated string while preserving buffer bounds.
              * @param value Null-terminated text to append.
              * @return True when the complete text was appended.
              */
-            bool _append         (const char* value);
+            bool _append(const char* value);
+
             /**
              * @brief Appends formatted text using the remaining buffer capacity.
              * @param format Null-terminated printf-style format string.
@@ -71,19 +74,22 @@ namespace utilities::json {
              * @return True when the formatted text fit in the remaining capacity.
              */
             bool _appendFormatted(const char* format, ...);
+
             /**
              * @brief Appends a quoted JSON string with the required escapes.
              * @param value Null-terminated text to encode.
              * @return True when the complete quoted string was written.
              */
-            bool _appendQuoted   (const char* value);
+            bool _appendQuoted(const char* value);
+
             /**
              * @brief Appends a bounded byte range and updates the generated length.
              * @param data Bytes to append.
              * @param length Number of bytes to append.
              * @return True when the complete range was written.
              */
-            bool _write          (const char* data, size_t length);
+            bool _write(const char* data, size_t length);
+
             /** @brief Marks the writer invalid and keeps the available buffer null-terminated. */
             void _invalidate();
         public:

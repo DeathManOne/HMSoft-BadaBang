@@ -43,7 +43,6 @@ namespace screens {
          * @param tft Display used to draw the rows.
          */
         void drawEntries(ST7796S::MSP4021& tft) const;
-
     public:
         /** @brief Navigation result or request concerning the selected entry. */
         enum class Action {

@@ -38,7 +38,6 @@ namespace screens {
         std::string password;
         bool passwordEdited = false;
         std::string error;
-
     public:
         /** @brief Requests returned by the Wi-Fi screen controls. */
         enum class Action {

@@ -81,6 +81,7 @@ namespace utilities::json {
 
             /** @brief Controls whether a bounded object range requires structural validation. */
             enum class Validation { Required, AlreadyValidated };
+
             /**
              * @brief Creates a reader over a bounded object range, with end pointing past the closing brace.
              * @param begin First byte of the object.
@@ -88,6 +89,7 @@ namespace utilities::json {
              * @param validation Whether the range has already been structurally validated.
              */
             Reader(const char* begin, const char* end, Validation validation = Validation::Required);
+
             /**
              * @brief Locates a unique property value in the source object.
              * @param key Property name.
@@ -97,6 +99,7 @@ namespace utilities::json {
              * @return True when the property occurs exactly once.
              */
             bool _findValue(const char* key, const char* &begin, const char* &end, bool* duplicate = nullptr) const;
+
             /**
              * @brief Traverses a named array using a callback that consumes one element at a time.
              * @tparam ReadItem Callable implementing element traversal.
@@ -107,6 +110,7 @@ namespace utilities::json {
              */
             template <typename ReadItem>
             bool _visitArray(const char* key, ReadItem readItem, const char** closingBracket) const;
+
             /**
              * @brief Advances past a syntactically valid quoted JSON string.
              * @param cursor Current position, advanced during parsing.
@@ -114,6 +118,7 @@ namespace utilities::json {
              * @return True when a valid string was consumed.
              */
             static bool _skipString  (const char* &cursor, const char* end);
+
             /**
              * @brief Advances past a syntactically valid JSON number.
              * @param cursor Current position, advanced during parsing.
@@ -121,6 +126,7 @@ namespace utilities::json {
              * @return True when a valid number was consumed.
              */
             static bool _skipNumber  (const char* &cursor, const char* end);
+
             /**
              * @brief Validates and advances past an object or array, respecting the nesting limit.
              * @param cursor Current position, advanced during parsing.
@@ -130,6 +136,7 @@ namespace utilities::json {
              * @return True when the complete container was consumed.
              */
             static bool _skipContainer(const char*& cursor, const char* end, uint8_t depth, char opening);
+
             /**
              * @brief Validates and advances past one JSON value.
              * @param cursor Current position, advanced during parsing.
@@ -138,6 +145,7 @@ namespace utilities::json {
              * @return True when a valid value was consumed.
              */
             static bool _skipValue   (const char* &cursor, const char* end, uint8_t depth);
+
             /**
              * @brief Advances past the specified JSON literal when it matches the input.
              * @param cursor Current position.
@@ -146,6 +154,7 @@ namespace utilities::json {
              * @return True when the literal was consumed.
              */
             static bool _skipLiteral (const char* &cursor, const char* end, const char* literal);
+
             /**
              * @brief Compares an encoded JSON string with an expected property name.
              * @param cursor Current position in the encoded input.
@@ -154,6 +163,7 @@ namespace utilities::json {
              * @return True when the decoded name matches.
              */
             static bool _matchString (const char* &cursor, const char* end, const char* expected);
+
             /**
              * @brief Decodes a quoted string into a bounded, null-terminated UTF-8 buffer.
              * @param begin First byte of the quoted string.
@@ -163,6 +173,7 @@ namespace utilities::json {
              * @return True when the complete string was decoded.
              */
             static bool _decodeString(const char* begin,   const char* end, char* buffer, size_t size);
+
             /**
              * @brief Reads four hexadecimal digits as a Unicode code unit.
              * @param cursor Current position in the encoded input.

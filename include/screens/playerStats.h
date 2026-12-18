@@ -38,7 +38,6 @@ namespace screens {
         uint64_t rounds       = 0;
         database::games::PlayerStats stats;
         bool historyAvailable = false;
-
     public:
         /**
          * @brief Loads the player details and looks up their archived timings.
