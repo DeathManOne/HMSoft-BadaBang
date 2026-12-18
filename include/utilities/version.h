@@ -31,7 +31,11 @@ namespace utilities::version {
     constexpr size_t TEXT_SIZE = 16;
 
     /** @brief Relative ordering returned when comparing two valid versions. */
-    enum class Comparison : uint8_t {OLDER, EQUAL, NEWER};
+    enum class Comparison : uint8_t {
+        OLDER, /**< The left version precedes the right version. */
+        EQUAL, /**< Both versions have the same numeric representation. */
+        NEWER  /**< The left version follows the right version. */
+    };
 
     /**
      * Converts a version string to its numeric build representation.

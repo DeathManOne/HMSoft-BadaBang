@@ -30,13 +30,13 @@
 
 namespace HMSoft {
     namespace bluetooth = services::bluetooth;
-    namespace display = services::display;
-    namespace gameplay = services::gameplay;
-    namespace storage = services::storage;
+    namespace display   = services::display;
+    namespace gameplay  = services::gameplay;
+    namespace storage   = services::storage;
 
     namespace {
         constexpr char RECONNECT_FAILED[] = "Connection failed. Tap to retry";
-        bool manualReconnect = false;
+        bool manualReconnect              = false;
 
         void refreshDisplay(bool connected = bluetooth::isConnected(), bool running = gameplay::isRunning()) {
             display::update(gameplay::snapshot(), connected, running);
@@ -53,28 +53,43 @@ namespace HMSoft {
 
         void archiveGame() {
             const auto& state = gameplay::snapshot();
-            if (!state.gameComplete() || state.archiveStatus == gameplay::ArchiveStatus::Saved) { return; }
 
-            const auto result = storage::saveGame(gameplay::passageResults(), gameplay::registeredParticipants(),
-                                                  gameplay::weapon().name, state.mode);
+            if (
+                !state.gameComplete() ||
+                state.archiveStatus == gameplay::ArchiveStatus::Saved
+            ) { return; }
+
+            const auto result = storage::saveGame(
+                gameplay::passageResults(),
+                gameplay::registeredParticipants(),
+                gameplay::weapon().name, state.mode
+            );
+
             gameplay::setArchiveResult(result);
         }
 
         void recordGameHit(int target, unsigned long frameStartMs, unsigned long timeMs) {
             display::recordTargetTestHit(target);
+
             if (!gameplay::recordHit(target, frameStartMs, timeMs)) { return; }
             display::invalidate();
 
-            const auto& state = gameplay::snapshot();
+            const auto& state       = gameplay::snapshot();
             if (!state.roundComplete()) { return; }
+
             const bool playersSaved = storage::countCompletedRound(gameplay::registeredParticipants());
-            const bool weaponSaved = storage::countWeaponRound(gameplay::weapon());
+            const bool weaponSaved  = storage::countWeaponRound(gameplay::weapon());
+
             gameplay::recordCounterSaveResults(playersSaved, weaponSaved);
             archiveGame();
         }
 
         void startGame() {
-            if (gameplay::isRunning() || !bluetooth::isConnected()) { return; }
+            if (
+                gameplay::isRunning() ||
+                !bluetooth::isConnected()
+            ) { return; }
+
             gameplay::start();
             display::showGame();
         }
@@ -86,31 +101,36 @@ namespace HMSoft {
     }
 
     void loop() {
-        const auto reconnect = bluetooth::pollReconnect();
+        const auto reconnect          = bluetooth::pollReconnect();
         const bool reconnectSucceeded = reconnect == bluetooth::ReconnectStatus::Connected;
+
         if (reconnectSucceeded || reconnect == bluetooth::ReconnectStatus::Failed) {
             if (manualReconnect) {
                 display::setBluetoothStatus(reconnectSucceeded ? nullptr : RECONNECT_FAILED);
                 manualReconnect = false;
-            } else {
-                display::setAutoConnectPending(false);
-            }
+            } else { display::setAutoConnectPending(false); }
         }
+
         bluetooth::receive(recordBleInterruption);
+
         static bool wasConnected = false;
-        const bool connected = bluetooth::isConnected();
+        const bool connected     = bluetooth::isConnected();
         if (wasConnected && !connected) { recordBleInterruption(); }
-        wasConnected = connected;
-        const bool running = gameplay::isRunning();
+
+        wasConnected             = connected;
+        const bool running       = gameplay::isRunning();
         refreshDisplay(connected, running);
-        const auto action = display::handleTouch(running);
+
+        const auto action        = display::handleTouch(running);
         core::boot::confirmFirmwareStartup();
+
         switch (action) {
             case display::TouchAction::Start:
                 startGame();
                 break;
             case display::TouchAction::CancelGame:
-                if (gameplay::cancel()) { display::invalidate(); }
+                if (gameplay::cancel())
+                    { display::invalidate(); }
                 break;
             case display::TouchAction::Scan:
                 showBluetoothProgress("Scanning...");
@@ -119,14 +139,16 @@ namespace HMSoft {
                 break;
             case display::TouchAction::Connect:
                 showBluetoothProgress("Connecting...");
-                display::setBluetoothStatus(bluetooth::connectScanned(display::bluetoothSelection())
-                                            ? nullptr : "Connection failed");
+                display::setBluetoothStatus(
+                    bluetooth::connectScanned(display::bluetoothSelection())
+                        ? nullptr
+                        : "Connection failed"
+                );
                 break;
             case display::TouchAction::Reconnect:
                 if (bluetooth::reconnectPending()) { break; }
                 manualReconnect = bluetooth::startReconnect();
-                display::setBluetoothStatus(manualReconnect
-                    ? "Reconnecting Bluetooth..." : RECONNECT_FAILED);
+                display::setBluetoothStatus(manualReconnect ? "Reconnecting Bluetooth..." : RECONNECT_FAILED);
                 break;
             case display::TouchAction::Disconnect:
                 bluetooth::disconnect();
@@ -149,7 +171,8 @@ namespace HMSoft {
                 break;
             case display::TouchAction::UpdatePlayer:
                 display::setEditorSaveResult(
-                    storage::updatePlayer(display::selectedPlayerId(), display::playerDraft()));
+                    storage::updatePlayer(display::selectedPlayerId(), display::playerDraft())
+                );
                 break;
             case display::TouchAction::SaveWeapon:
                 display::setEditorSaveResult(storage::addWeapon(display::weaponDraft()));
@@ -160,29 +183,29 @@ namespace HMSoft {
                     display::weaponDraft()));
                 break;
             case display::TouchAction::RetryGameArchive: {
-                const auto& state = gameplay::snapshot();
+                const auto& state         = gameplay::snapshot();
                 if (!state.gameComplete() || !gameplay::canRetryArchive(state.archiveStatus)) { break; }
 
                 const auto previousResult = state.archiveStatus;
                 gameplay::setArchiveResult(gameplay::ArchiveStatus::Pending);
                 display::invalidate();
                 refreshDisplay();
+
                 if (!storage::isMounted() ||
                     previousResult == gameplay::ArchiveStatus::RosterReadFailed ||
-                    previousResult == gameplay::ArchiveStatus::RosterMismatch ||
-                    previousResult == gameplay::ArchiveStatus::ReadFailed ||
-                    previousResult == gameplay::ArchiveStatus::InvalidHistory ||
-                    previousResult == gameplay::ArchiveStatus::WriteFailed) {
-                    storage::begin();
-                }
+                    previousResult == gameplay::ArchiveStatus::RosterMismatch   ||
+                    previousResult == gameplay::ArchiveStatus::ReadFailed       ||
+                    previousResult == gameplay::ArchiveStatus::InvalidHistory   ||
+                    previousResult == gameplay::ArchiveStatus::WriteFailed
+                ) { storage::begin(); }
+
                 archiveGame();
                 display::invalidate();
                 break;
             }
             case display::TouchAction::None:
-                if (!display::isSelectingBluetoothDevice() && bluetooth::startAutoReconnect()) {
-                    display::setAutoConnectPending(true);
-                }
+                if (!display::isSelectingBluetoothDevice() && bluetooth::startAutoReconnect())
+                    { display::setAutoConnectPending(true); }
                 break;
         }
     }

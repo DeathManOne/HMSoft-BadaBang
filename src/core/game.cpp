@@ -31,7 +31,8 @@ game::game(int countTargets) {
 game::~game() = default;
 
 int game::getCurrentPlayerPosition() {
-    if (playerTargets.empty()) { playerTargets.emplace_back(); }
+    if (playerTargets.empty())
+        { playerTargets.emplace_back(); }
     return static_cast<int>(playerTargets.size() - 1);
 }
 
@@ -41,7 +42,8 @@ int game::countPlayerTargets(int playerPosition) const {
 
 bool game::isOver() const {
     for (const auto& target : targets) {
-        if (!target.second) { return false; }
+        if (!target.second)
+            { return false; }
     }
     return true;
 }
@@ -53,6 +55,7 @@ bool game::hasTarget(int number) const {
 bool game::targetTouched(int playerPosition, int number) {
     const auto target = targets.find(number);
     if (target == targets.end() || target->second) { return false; }
+
     playerTargets.at(playerPosition).push_back(number);
     target->second = true;
     return true;

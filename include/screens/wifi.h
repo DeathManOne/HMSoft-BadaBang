@@ -31,6 +31,7 @@ namespace services::wifi { enum class Status; }
 namespace screens {
     /** @brief Displays Wi-Fi setup and edits network details using the MSP4021 keyboard. */
     class Wifi final {
+        /** @brief Network form field currently edited by the keypad, or None when the form is open. */
         enum class Field { None, Network, Password };
         Field field         = Field::None;
         std::string ssid;

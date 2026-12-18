@@ -49,6 +49,7 @@ namespace screens {
         std::size_t intervalPage    = 0;
         services::gameplay::PassageResult intervals{};
 
+        /** @brief Returns loaded interval details, or nullptr when unavailable. */
         const services::gameplay::PassageResult* selectedIntervals() const;
 
     public:

@@ -33,6 +33,7 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Edits player and weapon catalogue entries with the TFT library keypad. */
     class PlayerEditor final {
+        /** @brief Field currently edited by the keypad. Firstname also represents the weapon name. */
         enum class Field { None, Firstname, Lastname, Surname, MaxShots, Energy };
         database::players::Draft playerDraft;
         database::weapons::Draft weaponDraft;
@@ -46,10 +47,32 @@ namespace screens {
         std::string energyText;
         bool energyValid      = true;
 
+        /**
+         * @param row Zero-based index of an existing row in the current form.
+         * @return Field assigned to the row for the active player or weapon form.
+         */
         Field fieldForRow(std::size_t row) const;
+        /**
+         * @brief Returns editable text for the selected form field.
+         * @param selectedField Active player or weapon form field.
+         * @return Reference to the editable string.
+         */
         std::string& fieldValue(Field selectedField);
+        /**
+         * @brief Returns the label displayed for the selected form field.
+         * @param selectedField Active player or weapon form field.
+         * @return Null-terminated field label.
+         */
         const char* fieldLabel(Field selectedField) const;
+        /**
+         * @brief Updates the draft shot count and its text representation, using empty text for zero.
+         * @param shots Maximum shot count, or zero when unspecified.
+         */
         void setMaxShots(uint64_t shots);
+        /**
+         * @brief Updates energy in millijoules and its text representation in joules, using empty text for zero.
+         * @param milliJoules Energy in millijoules, or zero when unspecified.
+         */
         void setEnergy(uint32_t milliJoules);
 
     public:

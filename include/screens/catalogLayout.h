@@ -35,36 +35,40 @@ namespace ST7796S { class MSP4021; }
 namespace screens::catalogLayout {
     /** @brief Maximum number of rows per page. */
     constexpr std::size_t ROWS      = 4;
-    constexpr int BUTTON_Y          = menuGrid::BOTTOM_ACTION.y;
-    constexpr int BUTTON_H          = menuGrid::BOTTOM_ACTION.height;
-    constexpr int ACTION_BUTTON_GAP = 12;
+    constexpr int BUTTON_Y          = menuGrid::BOTTOM_ACTION.y;      /**< Top edge of the action buttons in pixels. */
+    constexpr int BUTTON_H          = menuGrid::BOTTOM_ACTION.height; /**< Action button height in pixels. */
+    constexpr int ACTION_BUTTON_GAP = 12;                             /**< Horizontal gap between action buttons in pixels. */
 
+    /** @brief Bounds of the first catalogue action button. */
     constexpr menuGrid::Cell FIRST_ACTION_BUTTON{menuGrid::BOTTOM_ACTION.x, BUTTON_Y, 136, BUTTON_H};
+
+    /** @brief Bounds of the second catalogue action button. */
     constexpr menuGrid::Cell SECOND_ACTION_BUTTON{
         FIRST_ACTION_BUTTON.x + FIRST_ACTION_BUTTON.width + ACTION_BUTTON_GAP,
         FIRST_ACTION_BUTTON.y, FIRST_ACTION_BUTTON.width, FIRST_ACTION_BUTTON.height
     };
 
-    constexpr auto ADD_BUTTON = FIRST_ACTION_BUTTON;
-    constexpr int ROW_Y       = 84;
-    constexpr int ROW_H       = 34;
+    constexpr auto ADD_BUTTON = FIRST_ACTION_BUTTON; /**< Bounds of the Add button. */
+    constexpr int ROW_Y       = 84;                  /**< Top edge of the first catalogue row in pixels. */
+    constexpr int ROW_H       = 34;                  /**< Catalogue row height in pixels. */
 
-    constexpr int RESULT_HEADING_Y       = 79;
-    constexpr int RESULT_HEADING_HEIGHT  = 28;
-    constexpr int RESULT_HEADING_GAP     = 3;
-    constexpr int RESULT_ROW_Y           = RESULT_HEADING_Y + RESULT_HEADING_HEIGHT + RESULT_HEADING_GAP;
-    constexpr int RESULT_ROW_HEIGHT      = 28;
-    constexpr int RESULT_ROW_TEXT_HEIGHT = RESULT_ROW_HEIGHT - 1;
-    constexpr int TIME_COLUMN_WIDTH      = 108;
-    constexpr int LIST_X                 = menuGrid::BOTTOM_ACTION.x;
-    constexpr int LIST_WIDTH             = menuGrid::BOTTOM_ACTION.width;
-    constexpr int LIST_TEXT_PADDING      = 16;
-    constexpr int LIST_TEXT_X            = LIST_X + LIST_TEXT_PADDING;
-    constexpr int LIST_TEXT_WIDTH        = LIST_WIDTH - 2 * LIST_TEXT_PADDING;
-    constexpr int LIST_TEXT_RIGHT        = LIST_TEXT_X + LIST_TEXT_WIDTH;
-    constexpr int LIST_BOTTOM            = 227;
-    constexpr int ACTION_FOOTER_GAP      = 2;
+    constexpr int RESULT_HEADING_Y       = 79;                                 /**< Top edge of result headings in pixels. */
+    constexpr int RESULT_HEADING_HEIGHT  = 28;                                 /**< Height of result headings in pixels. */
+    constexpr int RESULT_HEADING_GAP     = 3;                                  /**< Vertical gap below result headings in pixels. */
+    constexpr int RESULT_ROW_Y           = RESULT_HEADING_Y + RESULT_HEADING_HEIGHT + RESULT_HEADING_GAP; /**< First result row top edge. */
+    constexpr int RESULT_ROW_HEIGHT      = 28;                                 /**< Result row height in pixels. */
+    constexpr int RESULT_ROW_TEXT_HEIGHT = RESULT_ROW_HEIGHT - 1;              /**< Height available for result row text. */
+    constexpr int TIME_COLUMN_WIDTH      = 108;                                /**< Default time column width in pixels. */
+    constexpr int LIST_X                 = menuGrid::BOTTOM_ACTION.x;          /**< Left edge of the list in pixels. */
+    constexpr int LIST_WIDTH             = menuGrid::BOTTOM_ACTION.width;      /**< List width in pixels. */
+    constexpr int LIST_TEXT_PADDING      = 16;                                 /**< Horizontal padding inside the list. */
+    constexpr int LIST_TEXT_X            = LIST_X + LIST_TEXT_PADDING;         /**< Left edge of the text area. */
+    constexpr int LIST_TEXT_WIDTH        = LIST_WIDTH - 2 * LIST_TEXT_PADDING; /**< Width of the padded text area. */
+    constexpr int LIST_TEXT_RIGHT        = LIST_TEXT_X + LIST_TEXT_WIDTH;      /**< Right edge of the text area. */
+    constexpr int LIST_BOTTOM            = 227;                                /**< Exclusive bottom edge of the list in pixels. */
+    constexpr int ACTION_FOOTER_GAP      = 2;                                  /**< Vertical gap below the action buttons. */
 
+    /** @brief Bounds of the message area below the action buttons. */
     constexpr menuGrid::Cell ACTION_FOOTER{LIST_X, BUTTON_Y + BUTTON_H + ACTION_FOOTER_GAP, LIST_WIDTH, 22};
 
     /**

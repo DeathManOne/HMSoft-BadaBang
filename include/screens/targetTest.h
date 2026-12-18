@@ -30,11 +30,17 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Displays per-target hit counts and rearm status during the diagnostic test. */
     class TargetTest final {
+        /** @brief Diagnostic hit counters indexed by zero-based target position. */
         using HitCounts           = std::array<unsigned, COUNT_TARGET>;
         HitCounts hits{};
         HitCounts previousHits{};
         bool previousConnected    = false;
         unsigned previousRearming = 0;
+        /**
+         * @brief Tests whether at least one diagnostic counter is nonzero.
+         * @param counts Diagnostic counters to inspect.
+         * @return True when any counter is nonzero.
+         */
         static bool hasHits(const HitCounts& counts) { return counts != HitCounts{}; }
 
     public:

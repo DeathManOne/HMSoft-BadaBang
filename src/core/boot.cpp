@@ -39,7 +39,6 @@ namespace {
 }
 
 #ifdef CONFIG_APP_ROLLBACK_ENABLE
-// Override the Arduino default, which accepts a pending image before setup().
 extern "C" bool verifyRollbackLater() {
     return true;
 }
@@ -57,18 +56,20 @@ void boot::confirmFirmwareStartup() {
     static bool pending = [] {
         esp_ota_img_states_t state;
         const auto* running = esp_ota_get_running_partition();
-        return running && esp_ota_get_state_partition(running, &state) == ESP_OK &&
-               state == ESP_OTA_IMG_PENDING_VERIFY;
+        return
+            running &&
+            esp_ota_get_state_partition(running, &state) == ESP_OK &&
+            state == ESP_OTA_IMG_PENDING_VERIFY;
     }();
-    if (!pending || (displayReady && !display::isTouchReady())) { return; }
+
+    if (!pending || (displayReady && !display::isTouchReady()))
+        { return; }
     pending = false;
 
     if (displayReady) {
-        if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) {
-            display::showFirmwareConfirmationError();
-        }
-    } else if (esp_ota_check_rollback_is_possible()) {
-        esp_ota_mark_app_invalid_rollback_and_reboot();
-    }
+        if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK)
+            { display::showFirmwareConfirmationError(); }
+    } else if (esp_ota_check_rollback_is_possible())
+        { esp_ota_mark_app_invalid_rollback_and_reboot(); }
 #endif
 }

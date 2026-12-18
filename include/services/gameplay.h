@@ -100,8 +100,16 @@ namespace services::gameplay {
 
     /** @brief Archive write outcome for the completed game. */
     enum class ArchiveStatus {
-        Pending, Saved, CardUnavailable, RosterReadFailed, RosterMismatch,
-        ReadFailed, InvalidHistory, Full, GameTooLarge, WriteFailed
+        Pending,          /**< No archive save outcome has been recorded yet, or a retry is in progress. */
+        Saved,            /**< The completed game was saved to the archive. */
+        CardUnavailable,  /**< The SD card is unavailable. */
+        RosterReadFailed, /**< The player catalogue could not be read. */
+        RosterMismatch,   /**< The player catalogue is missing, invalid, or does not match the participants. */
+        ReadFailed,       /**< The game archive could not be read. */
+        InvalidHistory,   /**< The archive or game data failed validation. */
+        Full,             /**< The game would fit an empty archive but exceeds the remaining capacity. */
+        GameTooLarge,     /**< The game exceeds the capacity of an empty archive. */
+        WriteFailed       /**< File recovery or writing the archive failed. */
     };
 
     /**

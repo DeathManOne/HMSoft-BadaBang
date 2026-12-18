@@ -30,6 +30,7 @@ namespace ST7796S { class MSP4021; }
 namespace screens {
     /** @brief Renders the final ranking, player round times and passage intervals. */
     class GameResults final {
+        /** @brief Active level of the results screen. */
         enum class View { Ranking, Rounds, Intervals };
 
         std::vector<services::gameplay::PlayerResult> results;
@@ -48,10 +49,26 @@ namespace screens {
         bool playerCounterSaveFailed = false;
         bool weaponCounterSaveFailed = false;
 
+        /**
+         * @brief Renders the selected player's round times and pagination.
+         * @param tft Display used to render the view.
+         * @param fullRedraw Whether to repaint the frame and headings.
+         */
         void drawRoundTimes(ST7796S::MSP4021& tft, bool fullRedraw) const;
+        /**
+         * @brief Renders the selected passage's interval series.
+         * @param tft Display used to render the view.
+         * @param fullRedraw Whether to repaint the frame and headings.
+         */
         void drawIntervals(ST7796S::MSP4021& tft, bool fullRedraw) const;
+        /**
+         * @brief Refreshes the archive status and recovery controls.
+         * @param tft Display used to render the controls.
+         */
         void drawArchiveStatus(ST7796S::MSP4021& tft) const;
+        /** @brief Returns the ranking entry at the selected player index. Requires a valid selection. */
         const services::gameplay::PlayerResult& selectedPlayerResult() const;
+        /** @brief Returns the selected passage, or nullptr if its passage index is unavailable. */
         const services::gameplay::PassageResult* selectedPassage() const;
 
     public:

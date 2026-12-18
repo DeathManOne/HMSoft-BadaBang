@@ -72,24 +72,104 @@ namespace utilities::json {
     /** @brief Allocation-free reader for validated JSON objects. */
     class Reader {
         private:
+            /** @brief Maximum supported nesting depth for JSON containers. */
             static constexpr uint8_t MAX_DEPTH = 8U;
 
             const char* _begin;
             const char* _end;
             bool _valid;
 
+            /** @brief Controls whether a bounded object range requires structural validation. */
             enum class Validation { Required, AlreadyValidated };
+            /**
+             * @brief Creates a reader over a bounded object range, with end pointing past the closing brace.
+             * @param begin First byte of the object.
+             * @param end First byte after the closing brace.
+             * @param validation Whether the range has already been structurally validated.
+             */
             Reader(const char* begin, const char* end, Validation validation = Validation::Required);
+            /**
+             * @brief Locates a unique property value in the source object.
+             * @param key Property name.
+             * @param begin First byte of the value on success.
+             * @param end First byte after the value on success.
+             * @param duplicate Optional flag indicating a duplicate property.
+             * @return True when the property occurs exactly once.
+             */
             bool _findValue(const char* key, const char* &begin, const char* &end, bool* duplicate = nullptr) const;
+            /**
+             * @brief Traverses a named array using a callback that consumes one element at a time.
+             * @tparam ReadItem Callable implementing element traversal.
+             * @param key Array property name.
+             * @param readItem Callback that advances the input cursor past an element.
+             * @param closingBracket Optional destination for the closing bracket address.
+             * @return True when the complete array was traversed.
+             */
             template <typename ReadItem>
             bool _visitArray(const char* key, ReadItem readItem, const char** closingBracket) const;
+            /**
+             * @brief Advances past a syntactically valid quoted JSON string.
+             * @param cursor Current position, advanced during parsing.
+             * @param end Exclusive end of the input range.
+             * @return True when a valid string was consumed.
+             */
             static bool _skipString  (const char* &cursor, const char* end);
+            /**
+             * @brief Advances past a syntactically valid JSON number.
+             * @param cursor Current position, advanced during parsing.
+             * @param end Exclusive end of the input range.
+             * @return True when a valid number was consumed.
+             */
             static bool _skipNumber  (const char* &cursor, const char* end);
+            /**
+             * @brief Validates and advances past an object or array, respecting the nesting limit.
+             * @param cursor Current position, advanced during parsing.
+             * @param end Exclusive end of the input range.
+             * @param depth Current container nesting depth.
+             * @param opening Expected opening brace or bracket.
+             * @return True when the complete container was consumed.
+             */
             static bool _skipContainer(const char*& cursor, const char* end, uint8_t depth, char opening);
+            /**
+             * @brief Validates and advances past one JSON value.
+             * @param cursor Current position, advanced during parsing.
+             * @param end Exclusive end of the input range.
+             * @param depth Current nesting depth.
+             * @return True when a valid value was consumed.
+             */
             static bool _skipValue   (const char* &cursor, const char* end, uint8_t depth);
+            /**
+             * @brief Advances past the specified JSON literal when it matches the input.
+             * @param cursor Current position.
+             * @param end Exclusive end of the input range.
+             * @param literal Null-terminated literal to match.
+             * @return True when the literal was consumed.
+             */
             static bool _skipLiteral (const char* &cursor, const char* end, const char* literal);
+            /**
+             * @brief Compares an encoded JSON string with an expected property name.
+             * @param cursor Current position in the encoded input.
+             * @param end Exclusive end of the input range.
+             * @param expected Null-terminated property name.
+             * @return True when the decoded name matches.
+             */
             static bool _matchString (const char* &cursor, const char* end, const char* expected);
+            /**
+             * @brief Decodes a quoted string into a bounded, null-terminated UTF-8 buffer.
+             * @param begin First byte of the quoted string.
+             * @param end First byte after the closing quote.
+             * @param buffer Destination buffer.
+             * @param size Destination capacity in bytes, including the terminator.
+             * @return True when the complete string was decoded.
+             */
             static bool _decodeString(const char* begin,   const char* end, char* buffer, size_t size);
+            /**
+             * @brief Reads four hexadecimal digits as a Unicode code unit.
+             * @param cursor Current position in the encoded input.
+             * @param end Exclusive end of the input range.
+             * @param unit Decoded Unicode code unit.
+             * @return True when four valid hexadecimal digits were consumed.
+             */
             static bool _readCodeUnit(const char*& cursor, const char* end, uint32_t& unit);
         public:
             /**

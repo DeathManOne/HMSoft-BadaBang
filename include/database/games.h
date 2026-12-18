@@ -65,7 +65,12 @@ namespace database::games {
     };
 
     /** @brief Result of preparing an archive update in memory. */
-    enum class AppendResult { Appended, Invalid, Full, GameTooLarge };
+    enum class AppendResult {
+        Appended,     /**< The game was appended to the archive text. */
+        Invalid,      /**< The archive or game data could not be validated or serialized. */
+        Full,         /**< The game fits an empty archive but exceeds the remaining capacity. */
+        GameTooLarge  /**< The game cannot fit in an empty archive within the size limit. */
+    };
 
     /**
      * @brief Adds one game to the JSON archive. An empty document starts a new archive.

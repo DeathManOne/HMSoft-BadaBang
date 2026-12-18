@@ -45,9 +45,12 @@ namespace screens {
         bool calibrationLabelDirty   = false;
         bool sdLabelDirty            = false;
 
+        /** @brief Active settings page in navigation order. */
         enum class Page { Device, Data, Updates };
 
+        /** @brief Tests whether a settings page precedes the current page. */
         bool hasPreviousPage() const { return page != Page::Device; }
+        /** @brief Tests whether a settings page follows the current page. */
         bool hasNextPage() const { return page != Page::Updates; }
 
         Page page = Page::Device;

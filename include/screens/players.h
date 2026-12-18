@@ -36,6 +36,11 @@ namespace screens {
         std::size_t previousPage         = 0;
         bool previousDeleting            = false;
 
+        /**
+         * @brief Renders the current roster page or an explanatory message for an empty list.
+         * @param tft Display used to draw the rows.
+         * @param storageStatus Current SD card and roster status.
+         */
         void drawEntries(ST7796S::MSP4021& tft, services::storage::Status storageStatus) const;
 
     public:

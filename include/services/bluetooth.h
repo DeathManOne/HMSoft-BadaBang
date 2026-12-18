@@ -91,7 +91,12 @@ namespace services::bluetooth {
     bool connectScanned(unsigned long selection);
 
     /** @brief State or completion result of a background reconnect attempt. */
-    enum class ReconnectStatus { Idle, Connecting, Connected, Failed };
+    enum class ReconnectStatus {
+        Idle,       /**< No reconnect attempt or unconsumed result is pending. */
+        Connecting, /**< A background connection attempt is in progress. */
+        Connected,  /**< The connection and target subscription succeeded. */
+        Failed      /**< The background connection attempt failed. */
+    };
 
     /**
      * @brief Starts a background connection attempt to the last known peripheral.

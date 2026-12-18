@@ -38,6 +38,10 @@ namespace screens {
         std::size_t previousPage = 0;
         bool previousDeleting    = false;
 
+        /**
+         * @brief Renders the current catalogue page or an explanatory message for an empty list.
+         * @param tft Display used to draw the rows.
+         */
         void drawEntries(ST7796S::MSP4021& tft) const;
 
     public:

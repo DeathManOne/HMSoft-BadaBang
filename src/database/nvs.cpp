@@ -32,10 +32,10 @@ namespace text = utilities::text;
 namespace {
     Preferences _prefs;
 
-    bool _ready = false;
-    constexpr const char* NAMESPACE = "hmsoft";
+    bool _ready                               = false;
+    constexpr const char* NAMESPACE           = "hmsoft";
     constexpr const char* KEY_BT_AUTO_CONNECT = "bt_auto";
-    constexpr const char* KEY_BT_PEER = "bt_peer";
+    constexpr const char* KEY_BT_PEER         = "bt_peer";
 
     using nvs::TouchCalibration;
 
@@ -60,33 +60,28 @@ namespace {
         {"tn_cyc", &TouchCalibration::coeffYC}
     };
 
-    // WIFI
     constexpr const char* KEY_WIFI_SSID         = "wifi_ssid";
     constexpr const char* KEY_WIFI_PASSWORD     = "wifi_pass";
     constexpr const char* KEY_WIFI_CREDENTIALS  = "wifi_creds";
 
     bool validWifiCredentials(const nvs::WifiCredentials& credentials) {
         return credentials.ssid[0] != '\0' &&
-               text::isTerminated(credentials.ssid, sizeof(credentials.ssid)) &&
+               text::isTerminated(credentials.ssid,     sizeof(credentials.ssid))     &&
                text::isTerminated(credentials.password, sizeof(credentials.password));
     }
-    constexpr const char* KEY_WIFI_BOOT_MODE    = "wifi_boot";
 
+    constexpr const char* KEY_WIFI_BOOT_MODE    = "wifi_boot";
     constexpr const char* DEFAULT_WIFI_SSID     = "";
     constexpr const char* DEFAULT_WIFI_PASSWORD = "";
     constexpr uint8_t DEFAULT_WIFI_BOOT_MODE    = 0;
 
     bool _getTouchCalibration(TouchCalibration& calibration) {
-        if (!_ready && !nvs::begin()) { return false; }
+        if (!_ready && !nvs::begin())                { return false; }
         if (!_prefs.getBool(TOUCH_VALID_KEY, false)) { return false; }
 
         TouchCalibration stored{};
-        for (const auto& field : TOUCH_FLAGS) {
-            stored.*field.member = _prefs.getBool(field.key, false);
-        }
-        for (const auto& field : TOUCH_COEFFICIENTS) {
-            stored.*field.member = _prefs.getFloat(field.key, 0.0f);
-        }
+        for (const auto& field : TOUCH_FLAGS)        { stored.*field.member = _prefs.getBool(field.key, false); }
+        for (const auto& field : TOUCH_COEFFICIENTS) { stored.*field.member = _prefs.getFloat(field.key, 0.0f); }
 
         calibration = stored;
         return true;
@@ -96,12 +91,8 @@ namespace {
         if (!_ready && !nvs::begin()) { return false; }
 
         bool success = true;
-        for (const auto& field : TOUCH_FLAGS) {
-            success = _prefs.putBool(field.key, calibration.*field.member) > 0U && success;
-        }
-        for (const auto& field : TOUCH_COEFFICIENTS) {
-            success = _prefs.putFloat(field.key, calibration.*field.member) > 0U && success;
-        }
+        for (const auto& field : TOUCH_FLAGS)        { success = _prefs.putBool(field.key,  calibration.*field.member) > 0U && success; }
+        for (const auto& field : TOUCH_COEFFICIENTS) { success = _prefs.putFloat(field.key, calibration.*field.member) > 0U && success; }
 
         if (!success) {
             _prefs.remove(TOUCH_VALID_KEY);
@@ -127,8 +118,7 @@ bool nvs::setBluetoothAutoConnect(bool enabled) {
 }
 
 bool nvs::getBluetoothPeer(char* address, size_t size) {
-    if (!begin())
-        { return false; }
+    if (!begin()) { return false; }
     const String stored = _prefs.getString(KEY_BT_PEER, "");
     return stored.length() == BLUETOOTH_ADDRESS_TEXT_SIZE - 1 && text::copy(address, size, stored.c_str());
 }
@@ -158,9 +148,12 @@ bool nvs::getWifiCredentials(WifiCredentials& credentials) {
 
     WifiCredentials stored;
     if (_prefs.isKey(KEY_WIFI_CREDENTIALS)) {
-        if (_prefs.getBytes(KEY_WIFI_CREDENTIALS, &stored, sizeof(stored)) != sizeof(stored)) { return false; }
-    } else if (!getWifiSSID(stored.ssid, sizeof(stored.ssid)) ||
-               !getWifiPassword(stored.password, sizeof(stored.password))) { return false; }
+        if (_prefs.getBytes(KEY_WIFI_CREDENTIALS, &stored, sizeof(stored)) != sizeof(stored))
+            { return false; }
+    } else if (
+        !getWifiSSID(stored.ssid, sizeof(stored.ssid)) ||
+        !getWifiPassword(stored.password, sizeof(stored.password))
+    ) { return false; }
 
     if (!validWifiCredentials(stored)) { return false; }
     credentials = stored;
@@ -168,7 +161,7 @@ bool nvs::getWifiCredentials(WifiCredentials& credentials) {
 }
 
 bool nvs::setWifiCredentials(const WifiCredentials& credentials) {
-    if (!_ready && !begin()) { return false; }
+    if (!_ready && !begin())                { return false; }
     if (!validWifiCredentials(credentials)) { return false; }
     return _prefs.putBytes(KEY_WIFI_CREDENTIALS, &credentials, sizeof(credentials)) == sizeof(credentials);
 }
