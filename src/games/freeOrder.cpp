@@ -1,5 +1,5 @@
 /*
- * src/games/01.cpp
+ * src/games/freeOrder.cpp
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
@@ -21,6 +21,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "games/01.h"
+#include "games/freeOrder.h"
 
-gameMode01::gameMode01(int countTargets) : game(countTargets) {}
+gameModeFreeOrder::gameModeFreeOrder(int countTargets) : game(countTargets) {}

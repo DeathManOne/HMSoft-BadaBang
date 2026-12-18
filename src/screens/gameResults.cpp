@@ -75,6 +75,7 @@ void screens::GameResults::open(const services::gameplay::Snapshot& state) {
     view = View::Ranking;
     rounds = state.roundCount;
     mode = state.mode;
+    sequenceMode = state.sequenceMode;
     archiveStatus = state.archiveStatus;
     playerCounterSaveFailed = state.playerCounterSaveFailed;
     weaponCounterSaveFailed = state.weaponCounterSaveFailed;
@@ -105,7 +106,12 @@ void screens::GameResults::draw(ST7796S::MSP4021& tft, bool fullRedraw, bool arc
         char roundCount[32];
         formatCount(roundCount, sizeof(roundCount), rounds, "round");
         char subtitle[64];
-        std::snprintf(subtitle, sizeof(subtitle), "%s | Tap a player", roundCount);
+        if (mode == services::gameplay::Mode::Random) {
+            std::snprintf(subtitle, sizeof(subtitle), "%s | Sequence %s | Tap a player",
+                          roundCount, services::gameplay::modeCode(sequenceMode));
+        } else {
+            std::snprintf(subtitle, sizeof(subtitle), "%s | Tap a player", roundCount);
+        }
         char title[24];
         std::snprintf(title, sizeof(title), "Mode %s results", services::gameplay::modeCode(mode));
         drawFrame(tft, title, subtitle, "Back");

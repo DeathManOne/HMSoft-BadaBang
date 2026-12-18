@@ -89,6 +89,7 @@ namespace {
 
     bool _setTouchCalibration(const TouchCalibration& calibration) {
         if (!_ready && !nvs::begin()) { return false; }
+        if (_prefs.putBool(TOUCH_VALID_KEY, false) == 0U) { return false; }
 
         bool success = true;
         for (const auto& field : TOUCH_FLAGS)        { success = _prefs.putBool(field.key,  calibration.*field.member) > 0U && success; }

@@ -118,13 +118,14 @@ namespace services::storage {
      *                     Pass an empty list for a guest game.
      * @param weaponName Selected catalogue label, or an empty string.
      * @param mode Rules used for the completed game.
+     * @param sequenceMode Fixed sequence chosen for Mode 26, or mode for all other games.
      * @return The archive write outcome, including capacity and file errors.
      */
     gameplay::ArchiveStatus saveGame(
         const std::vector<gameplay::PassageResult>& passages,
         const std::vector<gameplay::Participant>& participants,
         const std::string& weaponName,
-        gameplay::Mode mode
+        gameplay::Mode mode, gameplay::Mode sequenceMode
     );
 
     /**

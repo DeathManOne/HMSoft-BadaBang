@@ -35,12 +35,27 @@
 #include <cstdio>
 
 namespace {
-    void drawStat(ST7796S::MSP4021& tft, const char* label, const char* value, int y) {
-        using namespace screens::catalogLayout;
-        constexpr int labelWidth = 208;
-        constexpr int rowHeight = 27;
-        tft.textCenterLeft(LIST_TEXT_X, y, labelWidth, rowHeight, label);
-        tft.textCenterRight(LIST_TEXT_X + labelWidth, y, LIST_TEXT_WIDTH - labelWidth, rowHeight, value);
+    using screens::menuGrid::Cell;
+    using namespace screens::catalogLayout;
+
+    constexpr int STAT_ROW_HEIGHT = 27;
+    constexpr int MODE_ARROW_WIDTH = 40;
+    constexpr int MODE_ARROW_GAP = 8;
+    constexpr Cell MODE_ROWS{LIST_X, 162, LIST_WIDTH, 2 * STAT_ROW_HEIGHT};
+    constexpr Cell PREVIOUS_MODES{MODE_ROWS.x, MODE_ROWS.y, MODE_ARROW_WIDTH, MODE_ROWS.height};
+    constexpr Cell NEXT_MODES{
+        MODE_ROWS.x + MODE_ROWS.width - MODE_ARROW_WIDTH, MODE_ROWS.y, MODE_ARROW_WIDTH, MODE_ROWS.height
+    };
+    constexpr Cell MODE_TIMES{
+        PREVIOUS_MODES.x + PREVIOUS_MODES.width + MODE_ARROW_GAP, MODE_ROWS.y,
+        MODE_ROWS.width - 2 * (MODE_ARROW_WIDTH + MODE_ARROW_GAP), MODE_ROWS.height
+    };
+
+    void drawStat(ST7796S::MSP4021& tft, const char* label, const char* value, int y,
+                  int x = LIST_TEXT_X, int width = LIST_TEXT_WIDTH) {
+        const int labelWidth = width / 2 + 8;
+        tft.textCenterLeft(x, y, labelWidth, STAT_ROW_HEIGHT, label);
+        tft.textCenterRight(x + labelWidth, y, width - labelWidth, STAT_ROW_HEIGHT, value);
     }
 
     void drawBestTime(ST7796S::MSP4021& tft, const char* label,
@@ -48,7 +63,7 @@ namespace {
         char value[48];
         const char* text = utilities::duration::formatIfAvailable(
             value, sizeof(value), best.ms, best.available);
-        drawStat(tft, label, text, y);
+        drawStat(tft, label, text, y, MODE_TIMES.x, MODE_TIMES.width);
     }
 }
 
@@ -56,6 +71,33 @@ void screens::PlayerStats::open(const database::players::Player& player) {
     name = database::players::displayName(player);
     rounds = player.countGamePlayed;
     historyAvailable = services::storage::playerStats(player.id, stats);
+    modePage = 0;
+}
+
+void screens::PlayerStats::drawModeTimes(ST7796S::MSP4021& tft) const {
+    using namespace services::gameplay;
+    for (std::size_t row = 0; row < 2; ++row) {
+        const auto index = modePage * 2 + row;
+        const auto mode = static_cast<Mode>(index + 1);
+        const int y = MODE_TIMES.y + static_cast<int>(row) * STAT_ROW_HEIGHT;
+        char label[32];
+        std::snprintf(label, sizeof(label), "Best Mode %s", modeCode(mode));
+        drawBestTime(tft, label, stats.bestTimes[index], y);
+    }
+}
+
+void screens::PlayerStats::handleModeTouch(ST7796S::MSP4021& tft, int x, int y) {
+    if (!historyAvailable || stats.passages == 0) { return; }
+    constexpr std::size_t pageCount = services::gameplay::MODE_COUNT / 2;
+    if (PREVIOUS_MODES.contains(x, y)) {
+        modePage = (modePage + pageCount - 1) % pageCount;
+    } else if (NEXT_MODES.contains(x, y)) {
+        modePage = (modePage + 1) % pageCount;
+    } else { return; }
+    tft.rectFill(MODE_TIMES.x, MODE_TIMES.y, MODE_TIMES.width, MODE_TIMES.height, screens::palette::tile(tft));
+    tft.setFont(ST7796S::DejaVuSans_16);
+    tft.setTextColor(screens::palette::text(tft));
+    drawModeTimes(tft);
 }
 
 void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
@@ -79,8 +121,9 @@ void screens::PlayerStats::draw(ST7796S::MSP4021& tft) const {
     } else {
         std::snprintf(value, sizeof(value), "%u", stats.passages);
         drawStat(tft, "Archived passages", value, 135);
-        drawBestTime(tft, "Best time (Mode 01)", stats.freeOrder, 162);
-        drawBestTime(tft, "Best time (Mode 02)", stats.ordered, 189);
+        menuGrid::drawButton(tft, PREVIOUS_MODES, screens::palette::accent(tft), "<");
+        menuGrid::drawButton(tft, NEXT_MODES, screens::palette::accent(tft), ">");
+        drawModeTimes(tft);
         utilities::duration::format(value, sizeof(value), stats.averageMs());
         drawStat(tft, "Overall average", value, 216);
     }

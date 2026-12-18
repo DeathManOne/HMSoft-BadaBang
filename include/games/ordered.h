@@ -1,5 +1,5 @@
 /*
- * include/games/02.h
+ * include/games/ordered.h
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
@@ -24,15 +24,21 @@
 #pragma once
 
 #include "core/game.h"
+#include "services/gameMode.h"
 
-/** @brief Game mode that requires targets to be hit in ascending order. */
-class gameMode02 : public game {
+/** @brief Shared engine for modes that require a fixed target sequence. */
+class gameModeOrdered : public game {
+    const char* sequence; /**< Fixed sequence from the mode catalogue, valid for the lifetime of the engine. */
 public:
-    /** @brief Uses the base constructor to configure targets numbered from one. */
-    using game::game;
+    /**
+     * @brief Creates a game that enforces a fixed target sequence.
+     * @param countTargets Number of configured targets. HMSoft uses four.
+     * @param mode Fixed mode identifier from 02 through 25.
+     */
+    explicit gameModeOrdered(int countTargets, services::gameplay::Mode mode = services::gameplay::Mode::Ordered);
 
     /**
-     * @brief Records a hit only when it matches the next target in ascending order.
+     * @brief Records a hit only when it matches the next target in the configured sequence.
      * @param playerPosition Zero-based index of an existing player history.
      * @param number One-based target number.
      * @return True when the required target was hit and the sequence advanced.
@@ -40,7 +46,7 @@ public:
     bool targetTouched(int playerPosition, int number) override;
 
     /**
-     * @brief Identifies the next target in the ascending sequence.
+     * @brief Identifies the next target in the configured sequence.
      * @param playerPosition Zero-based index of an existing player history.
      * @return One-based number of the next target, or zero when the sequence is complete.
      */

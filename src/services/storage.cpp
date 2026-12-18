@@ -103,11 +103,11 @@ namespace {
 
     services::gameplay::ArchiveStatus archiveCapacityStatus(
         FileBuffer& buffer, const std::vector<services::gameplay::PassageResult>& passages,
-        const std::string& weaponName, services::gameplay::Mode mode) {
+        const std::string& weaponName, services::gameplay::Mode mode, services::gameplay::Mode sequenceMode) {
         using services::gameplay::ArchiveStatus;
         using database::games::AppendResult;
         std::string().swap(buffer.text);
-        const auto result = database::games::append(buffer.text, passages, weaponName, buffer.limit, mode);
+        const auto result = database::games::append(buffer.text, passages, weaponName, buffer.limit, mode, sequenceMode);
         if (result == AppendResult::GameTooLarge) { return ArchiveStatus::GameTooLarge; }
         return result == AppendResult::Appended ? ArchiveStatus::Full : ArchiveStatus::InvalidHistory;
     }
@@ -321,7 +321,7 @@ bool storage::updatePlayer(uint64_t id, const database::players::Draft& draft) {
 
 services::gameplay::ArchiveStatus storage::saveGame(const std::vector<gameplay::PassageResult>& passages,
                                                    const std::vector<gameplay::Participant>& participants,
-                                                   const std::string& weaponName, gameplay::Mode mode) {
+                                                   const std::string& weaponName, gameplay::Mode mode, gameplay::Mode sequenceMode) {
     using gameplay::ArchiveStatus;
     if (!isMounted()) { return ArchiveStatus::CardUnavailable; }
     if (!participants.empty()) {
@@ -339,12 +339,12 @@ services::gameplay::ArchiveStatus storage::saveGame(const std::vector<gameplay::
         case ArchiveRead::CardUnavailable: return ArchiveStatus::CardUnavailable;
         case ArchiveRead::RestoreFailed: return ArchiveStatus::WriteFailed;
         case ArchiveRead::ReadFailed:
-            if (buffer.limitExceeded) { return archiveCapacityStatus(buffer, passages, weaponName, mode); }
+            if (buffer.limitExceeded) { return archiveCapacityStatus(buffer, passages, weaponName, mode, sequenceMode); }
             return buffer.rejected ? ArchiveStatus::InvalidHistory : ArchiveStatus::ReadFailed;
         case ArchiveRead::Ready: break;
     }
     using database::games::AppendResult;
-    switch (database::games::append(buffer.text, passages, weaponName, buffer.limit, mode)) {
+    switch (database::games::append(buffer.text, passages, weaponName, buffer.limit, mode, sequenceMode)) {
         case AppendResult::Invalid: return ArchiveStatus::InvalidHistory;
         case AppendResult::Full: return ArchiveStatus::Full;
         case AppendResult::GameTooLarge: return ArchiveStatus::GameTooLarge;

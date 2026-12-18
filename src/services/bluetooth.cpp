@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <iterator>
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
@@ -218,9 +219,7 @@ namespace {
         targetLinkVerified = false;
         hasBleSequence = false;
         if (bleEvents != nullptr) { xQueueReset(bleEvents); }
-        for (auto& target : targets) {
-            target = {};
-        }
+        std::fill(std::begin(targets), std::end(targets), TargetState{});
     }
 
     void finishConnectionAttempt(bool connected) {
@@ -261,10 +260,9 @@ bool bluetooth::isConnected() {
 }
 
 bool bluetooth::hasTargetSignal() {
-    for (const auto& target : targets) {
-        if (target.seen) { return true; }
-    }
-    return false;
+    return std::any_of(std::begin(targets), std::end(targets), [](const TargetState& target) {
+        return target.seen;
+    });
 }
 
 unsigned bluetooth::targetRearmingMask() {

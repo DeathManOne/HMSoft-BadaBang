@@ -25,8 +25,8 @@
 #include "utilities/duration.h"
 #include "utilities/targetMask.h"
 #include "services/storage.h"
-#include "games/01.h"
-#include "games/02.h"
+#include "games/freeOrder.h"
+#include "games/ordered.h"
 
 #include <esp32-hal.h>
 #include <algorithm>
@@ -37,6 +37,7 @@
 namespace gameplay = services::gameplay;
 
 namespace {
+    static_assert(COUNT_TARGET == 4, "The mode catalogue requires four targets");
     // Divide the recording budget among passages so every player gets the same limit.
     constexpr std::size_t GAME_INTERVAL_BUDGET = 4096;
     // Reserve room for JSON metadata, a fully escaped equipment name, and first-hit intervals.
@@ -91,6 +92,7 @@ namespace {
 
     void resetSnapshot(unsigned round = 1, unsigned player = 1) {
         const bool continuing = round > 1 || player > 1;
+        const auto sequenceMode = continuing ? state.sequenceMode : selectedMode;
         if (!continuing) { completedPassages.clear(); }
         passageIntervalsMs.clear();
         passageDistinctIntervalsMs.clear();
@@ -100,6 +102,7 @@ namespace {
         const bool weaponCounterSaveFailed = continuing && state.weaponCounterSaveFailed;
         state = {};
         state.mode = selectedMode;
+        state.sequenceMode = sequenceMode;
         state.playerCounterSaveFailed = playerCounterSaveFailed;
         state.weaponCounterSaveFailed = weaponCounterSaveFailed;
         if (!participants.empty()) { state.playerName = participants[player - 1].name; }
@@ -185,7 +188,7 @@ bool gameplay::canConfigure(unsigned rounds, std::size_t players) {
 
 bool gameplay::configure(unsigned rounds, const std::vector<Participant>& players, const WeaponSelection& weapon,
                          Mode mode) {
-    if (activeGame || !canConfigure(rounds, effectivePlayerCount(players.size()))) { return false; }
+    if (activeGame || !isValidMode(mode) || !canConfigure(rounds, effectivePlayerCount(players.size()))) { return false; }
     roundCount = rounds;
     participants = players;
     selectedWeapon = weapon;
@@ -205,12 +208,15 @@ void gameplay::start() {
     }
 
     resetSnapshot(round, player);
+    if (selectedMode == Mode::Random && !isFixedMode(state.sequenceMode)) {
+        state.sequenceMode = randomFixedMode();
+    }
     const auto passages = static_cast<std::size_t>(state.roundCount) * state.playerCount;
     const auto archiveIntervals = (ARCHIVE_PAYLOAD_BYTES / passages - ARCHIVE_PASSAGE_BYTES) / INTERVAL_BYTES;
     passageIntervalLimit = std::min(GAME_INTERVAL_BUDGET / passages, archiveIntervals);
     passageStartMs = millis();
-    if (selectedMode == Mode::Ordered) { activeGame.reset(new gameMode02(COUNT_TARGET)); }
-    else { activeGame.reset(new gameMode01(COUNT_TARGET)); }
+    if (isFixedMode(state.sequenceMode)) { activeGame.reset(new gameModeOrdered(COUNT_TARGET, state.sequenceMode)); }
+    else { activeGame.reset(new gameModeFreeOrder(COUNT_TARGET)); }
     state.nextTarget = activeGame->nextTarget(activeGame->getCurrentPlayerPosition());
 }
 

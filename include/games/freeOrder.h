@@ -1,5 +1,5 @@
 /*
- * include/games/01.h
+ * include/games/freeOrder.h
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
@@ -26,11 +26,11 @@
 #include "core/game.h"
 
 /** @brief Accepts the first hit on each configured target in any order. */
-class gameMode01 : public game {
+class gameModeFreeOrder : public game {
     public:
         /**
          * @brief Creates a free-order game.
          * @param countTargets Number of targets, numbered from one.
          */
-        explicit gameMode01(int countTargets);
+        explicit gameModeFreeOrder(int countTargets);
 };

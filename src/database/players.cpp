@@ -273,9 +273,10 @@ bool players::update(std::string& content, uint64_t id, const Draft& draft, std:
 
     std::string entry(file.targetBegin, file.targetEnd);
     const Reader fields(values);
-    for (const char* key : {FIRSTNAME_KEY, LASTNAME_KEY, SURNAME_KEY, database::roundCount::KEY}) {
-        if (!utilities::json::copyEncodedField(entry, fields, key)) { return false; }
-    }
+    const auto keys = {FIRSTNAME_KEY, LASTNAME_KEY, SURNAME_KEY, database::roundCount::KEY};
+    if (!std::all_of(keys.begin(), keys.end(), [&](const char* key) {
+        return utilities::json::copyEncodedField(entry, fields, key);
+    })) { return false; }
     content.replace(file.targetBegin - content.c_str(), file.targetEnd - file.targetBegin, entry);
     return parse(content.c_str(), roster);
 }

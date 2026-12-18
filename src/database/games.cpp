@@ -26,12 +26,12 @@
 #include "utilities/json/reader.h"
 #include "utilities/json/writer.h"
 #include <algorithm>
-#include <cstring>
 #include <limits>
 #include <utility>
 
 namespace {
     constexpr char MODE_KEY[]               = "mode";
+    constexpr char SEQUENCE_MODE_KEY[]      = "sequence_mode";
     constexpr char PASSAGES_KEY[]           = "passages";
     constexpr char PLAYER_ID_KEY[]          = "player_id";
     constexpr char GUEST_KEY[]              = "guest";
@@ -53,6 +53,7 @@ namespace {
 
         unsigned gameNumber           = 0;
         services::gameplay::Mode mode = services::gameplay::Mode::FreeOrder;
+        services::gameplay::Mode sequenceMode = services::gameplay::Mode::FreeOrder;
     
         std::vector<database::games::ArchivedPassage>* history = nullptr;
         const database::games::ArchivedPassage* selected       = nullptr;
@@ -132,7 +133,7 @@ namespace {
 
         if (query.history || query.selected) {
             if (query.history)
-                { query.history->push_back({query.gameNumber, fields.round, totalMs, query.mode}); }
+                { query.history->push_back({query.gameNumber, fields.round, totalMs, query.mode, query.sequenceMode}); }
             else if (fields.round == query.selected->round && totalMs == query.selected->totalMs) {
                 if (query.found) { return false; }
                 query.details = std::move(fields);
@@ -142,7 +143,7 @@ namespace {
             return true;
         }
 
-        auto& best = query.mode == services::gameplay::Mode::Ordered ? stats.ordered : stats.freeOrder;
+        auto& best = stats.bestTimes[services::gameplay::modeIndex(query.mode)];
         if (!utilities::duration::accumulate(totalMs, !best.available, stats.totalMs, best.ms))
             {  return false; }
         best.available = true;
@@ -150,19 +151,21 @@ namespace {
         return true;
     }
 
-    bool readGameMode(const utilities::json::Reader& game, services::gameplay::Mode& mode) {
+    bool readGameMode(const utilities::json::Reader& game, services::gameplay::Mode& mode,
+                      services::gameplay::Mode& sequenceMode) {
         using namespace services::gameplay;
         mode = Mode::FreeOrder;
 
-        return readOptionalField(game, MODE_KEY, [&] {
+        if (!readOptionalField(game, MODE_KEY, [&] {
             char code[3];
-            if (!game.string(MODE_KEY, code, sizeof(code))) { return false; }
-            if (std::strcmp(code, modeCode(Mode::Ordered)) == 0) {
-                mode = Mode::Ordered;
-                return true;
-            }
-            return std::strcmp(code, modeCode(Mode::FreeOrder)) == 0;
-        });
+            return game.string(MODE_KEY, code, sizeof(code)) && parseModeCode(code, mode);
+        })) { return false; }
+        sequenceMode = mode;
+        if (!readOptionalField(game, SEQUENCE_MODE_KEY, [&] {
+            char code[3];
+            return game.string(SEQUENCE_MODE_KEY, code, sizeof(code)) && parseModeCode(code, sequenceMode);
+        })) { return false; }
+        return mode == Mode::Random ? isFixedMode(sequenceMode) : sequenceMode == mode;
     }
 
     bool readGame(const utilities::json::Reader& game, void* context) {
@@ -170,7 +173,10 @@ namespace {
         ++query.gameNumber;
 
         if (query.selected && query.selected->gameNumber != query.gameNumber)                          { return true; }
-        if (!readGameMode(game, query.mode) || (query.selected && query.selected->mode != query.mode)) { return false; }
+        if (!readGameMode(game, query.mode, query.sequenceMode) ||
+            (query.selected && (query.selected->mode != query.mode || query.selected->sequenceMode != query.sequenceMode))) {
+            return false;
+        }
 
         return game.visitObjects(PASSAGES_KEY, readPassage, context);
     }
@@ -195,8 +201,9 @@ namespace {
 
     bool validateGame(const utilities::json::Reader& game, void* context) {
         services::gameplay::Mode mode;
+        services::gameplay::Mode sequenceMode;
         if (
-            !readGameMode(game, mode) ||
+            !readGameMode(game, mode, sequenceMode) ||
             !game.visitObjects(PASSAGES_KEY, validatePassage, nullptr)
         ) { return false; }
 
@@ -258,8 +265,12 @@ bool database::games::passageDetails(const std::string& content, uint64_t player
     return true;
 }
 
-database::games::AppendResult database::games::append(std::string& content, const std::vector<services::gameplay::PassageResult>& passages, const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode) {
-    if (passages.empty()) { return AppendResult::Invalid; }
+database::games::AppendResult database::games::append(std::string& content, const std::vector<services::gameplay::PassageResult>& passages, const std::string& weaponName, std::size_t maxBytes, services::gameplay::Mode mode, services::gameplay::Mode sequenceMode) {
+    using namespace services::gameplay;
+    if (passages.empty() || !isValidMode(mode) ||
+        (mode == Mode::Random ? !isFixedMode(sequenceMode) : sequenceMode != mode)) {
+        return AppendResult::Invalid;
+    }
 
     const auto jsonStart  = utilities::json::utf8BomSize(content.c_str());
     const bool initialize = utilities::json::isBlank(content, jsonStart);
@@ -277,6 +288,7 @@ database::games::AppendResult database::games::append(std::string& content, cons
     if (
         !writer.beginObject() ||
         !writer.string(MODE_KEY, services::gameplay::modeCode(mode)) ||
+        (mode == Mode::Random && !writer.string(SEQUENCE_MODE_KEY, modeCode(sequenceMode))) ||
         (
             !weaponName.empty() &&
             !writer.string("weapon_name", weaponName.c_str())
