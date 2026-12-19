@@ -615,6 +615,8 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                 playerHistoryScreen.open(*player);
                 showPage(Page::PlayerHistory);
             }
+        } else {
+            playerStatsScreen.handleModeTouch(*tft, x, y);
         }
         return TouchAction::None;
     }
@@ -792,7 +794,11 @@ displayService::TouchAction displayService::handleTouch(bool running) {
                     invalidate();
                 }
                 break;
-            case screens::GameSelection::Action::ChangeMode:
+            case screens::GameSelection::Action::PreviousMode:
+                selectedMode = gameplay::previousMode(selectedMode);
+                invalidate();
+                break;
+            case screens::GameSelection::Action::NextMode:
                 selectedMode = gameplay::nextMode(selectedMode);
                 invalidate();
                 break;

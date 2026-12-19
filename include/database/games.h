@@ -25,6 +25,7 @@
 
 #include "services/gameplay.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -40,17 +41,16 @@ namespace database::games {
 
     /** @brief Aggregate timings for a registered player's archived passages. */
     struct PlayerStats {
-        unsigned passages  = 0;     /**< Number of archived passages across both modes. */
+        unsigned passages  = 0;     /**< Number of archived passages across all modes. */
         uint64_t totalMs   = 0;     /**< Sum of passage durations in milliseconds. */
         /** @brief Shortest archived passage duration for one mode. */
         struct BestTime {
             bool available = false; /**< Whether the player has an archived passage in this mode. */
             uint64_t ms    = 0;     /**< Shortest duration in milliseconds when available. */
         };
-        BestTime freeOrder;         /**< Best time in Mode 01. */
-        BestTime ordered;           /**< Best time. */
+        std::array<BestTime, services::gameplay::MODE_COUNT> bestTimes{}; /**< Best duration for each mode identifier. */
 
-        /** @return Mean duration across both modes in whole milliseconds, or zero when no passages are archived. */
+        /** @return Mean duration across all modes in whole milliseconds, or zero when no passages are archived. */
         uint64_t averageMs() const {
             return passages == 0 ? 0 : totalMs / passages;
         }
@@ -62,6 +62,7 @@ namespace database::games {
         uint64_t round;                /**< One-based round number within that game.  */
         uint64_t totalMs;              /**< Passage duration in milliseconds.  */
         services::gameplay::Mode mode; /**< Rules used for the passage. Legacy games without a mode use Mode 01. */
+        services::gameplay::Mode sequenceMode; /**< Fixed sequence actually used by Mode 26, or the game mode. */
     };
 
     /** @brief Result of preparing an archive update in memory. */
@@ -79,13 +80,14 @@ namespace database::games {
      * @param weaponName Selected catalogue label, or an empty string.
      * @param maxBytes Maximum size of the updated document in bytes.
      * @param mode Mode written to the game entry.
+     * @param sequenceMode Actual fixed sequence selected for Mode 26, or mode for all other games.
      * @return Appended on success, Full when the game would fit an empty archive, GameTooLarge when it would
      * exceed the limit on its own, or Invalid when the document or input cannot be serialized.
      */
     AppendResult append(
         std::string& content,          const std::vector<services::gameplay::PassageResult>& passages,
         const std::string& weaponName, std::size_t maxBytes,
-        services::gameplay::Mode mode
+        services::gameplay::Mode mode, services::gameplay::Mode sequenceMode
     );
 
     /**
@@ -112,7 +114,7 @@ namespace database::games {
      * @param playerId Registered player ID.
      * @param entry Descriptor obtained from playerHistory().
      * @param result Output details in milliseconds. Modified only on success.
-     * @return True when a unique passage matches the game position, mode, player ID, round, and total time.
+     * @return True when a unique passage matches the game position, mode, sequence, player ID, round, and total time.
      */
     bool passageDetails(
         const std::string& content,   uint64_t playerId,

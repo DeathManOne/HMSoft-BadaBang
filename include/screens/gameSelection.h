@@ -48,7 +48,8 @@ namespace screens {
         enum class Action {
             None,           /**< No enabled control was pressed. */
             Back,           /**< Return to the previous player slot or leave setup. */
-            ChangeMode,     /**< Switch between free and ordered play. */
+            PreviousMode,   /**< Select the preceding game mode. */
+            NextMode,       /**< Select the following game mode. */
             FewerRounds,    /**< Decrease the configured number of rounds. */
             MoreRounds,     /**< Increase the configured number of rounds. */
             FewerPlayers,   /**< Decrease the configured number of players. */

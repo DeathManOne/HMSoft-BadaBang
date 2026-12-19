@@ -78,12 +78,12 @@ namespace database::roundCount {
         std::vector<Edit> edits;
 
         const auto collectReset = [](const utilities::json::Reader& entry, void* context) {
-            auto& resets   = *static_cast<std::vector<Edit>*>(context);
             bool duplicate = false;
             Edit edit;
 
             if (entry.valueRange(KEY, edit.begin, edit.end, &duplicate) &&
                 (edit.end - edit.begin != 1 || *edit.begin != '0')) {
+                auto& resets = *static_cast<std::vector<Edit>*>(context);
                 edit.replacement = "0";
                 resets.push_back(edit);
             }

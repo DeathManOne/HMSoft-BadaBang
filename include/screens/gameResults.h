@@ -43,6 +43,7 @@ namespace screens {
         unsigned rounds            = 0;
 
         services::gameplay::Mode mode                   = services::gameplay::Mode::FreeOrder;
+        services::gameplay::Mode sequenceMode           = services::gameplay::Mode::FreeOrder; /**< Actual sequence shown for a random game. */
         services::gameplay::ArchiveStatus archiveStatus = services::gameplay::ArchiveStatus::Pending;
 
         bool pageDirty               = false;

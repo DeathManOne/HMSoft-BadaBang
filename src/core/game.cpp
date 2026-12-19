@@ -23,6 +23,8 @@
 
 #include "core/game.h"
 
+#include <algorithm>
+
 game::game(int countTargets) {
     for (int c = 0; c < countTargets; c++)
         { targets.insert({c + 1, false}); }
@@ -41,11 +43,9 @@ int game::countPlayerTargets(int playerPosition) const {
 }
 
 bool game::isOver() const {
-    for (const auto& target : targets) {
-        if (!target.second)
-            { return false; }
-    }
-    return true;
+    return std::all_of(targets.begin(), targets.end(), [](const std::map<int, bool>::value_type& target) {
+        return target.second;
+    });
 }
 
 bool game::hasTarget(int number) const {

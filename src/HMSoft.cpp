@@ -62,7 +62,7 @@ namespace HMSoft {
             const auto result = storage::saveGame(
                 gameplay::passageResults(),
                 gameplay::registeredParticipants(),
-                gameplay::weapon().name, state.mode
+                gameplay::weapon().name, state.mode, state.sequenceMode
             );
 
             gameplay::setArchiveResult(result);

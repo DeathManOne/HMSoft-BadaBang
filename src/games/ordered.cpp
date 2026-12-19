@@ -1,5 +1,5 @@
 /*
- * src/games/02.cpp
+ * src/games/ordered.cpp
  *
  * Copyright (c) 2026 DeathManOne
  * https://github.com/DeathManOne
@@ -21,14 +21,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "games/02.h"
+#include "games/ordered.h"
+#include <cstring>
 
-bool gameMode02::targetTouched(int playerPosition, int number) {
+gameModeOrdered::gameModeOrdered(int countTargets, services::gameplay::Mode mode)
+    : game(countTargets), sequence(services::gameplay::modeDefinition(mode).sequence) {}
+
+bool gameModeOrdered::targetTouched(int playerPosition, int number) {
     const int required = nextTarget(playerPosition);
     return required != 0 && number == required && game::targetTouched(playerPosition, number);
 }
 
-int gameMode02::nextTarget(int playerPosition) const {
-    const int required = countPlayerTargets(playerPosition) + 1;
+int gameModeOrdered::nextTarget(int playerPosition) const {
+    const int position = countPlayerTargets(playerPosition);
+    if (!sequence || static_cast<std::size_t>(position) >= std::strlen(sequence)) { return 0; }
+    const int required = sequence[position] - '0';
     return hasTarget(required) ? required : 0;
 }

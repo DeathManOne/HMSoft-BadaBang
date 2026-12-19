@@ -1,6 +1,27 @@
 # Changelog
 
-## [Unreleased] - 2026-12-18
+## [1.1.0] - 2026-12-19
+
+### Added
+
+- Modes 03 through 25 complete the 24 fixed target permutations.
+- Mode 26 selects a random fixed sequence for all players and rounds of a game.
+- Per-mode best times and archived random sequence identifiers.
+
+### Changed
+
+- All ordered modes use the same sequence engine and mode catalogue.
+- The game mode service owns the catalogue and uniform random sequence selection.
+- The game setup screen supports forward and backward navigation through all 26 modes.
+- Player statistics support forward and backward navigation through pairs of mode-specific best times.
+- Simplified target-state checks, BLE state resets, and player-field updates using standard C++ algorithms.
+
+### Fixed
+
+- Reject inconsistent mode and sequence identifiers when reading or saving game archives.
+- Invalidate the stored touchscreen calibration before updating its coefficients so an interrupted save triggers recalibration.
+
+## [1.0.0] - 2026-12-18
 
 ### Added
 

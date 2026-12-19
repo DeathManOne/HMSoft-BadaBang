@@ -15,7 +15,7 @@
   <strong>Bluetooth timing and scoring for a four-target unit</strong>
 </p>
 
-HMSoft is firmware for the Arduino Nano ESP32 that connects to a four-target unit over Bluetooth Low Energy. The MSP4021 touchscreen lets you play in free order (Mode 01) or in target order (Mode 02) and view the results.
+HMSoft is firmware for the Arduino Nano ESP32 that connects to a four-target unit over Bluetooth Low Energy. The MSP4021 touchscreen lets you choose from 26 game modes and view the results.
 
 ---
 
@@ -23,8 +23,8 @@ HMSoft is firmware for the Arduino Nano ESP32 that connects to a four-target uni
 
 ### Bluetooth and Game Modes
 
-* Touchscreen BLE scanning, device selection, and optional automatic connection
-* Four-target play with configurable players and rounds, including a solo guest mode
+* Touchscreen BLE scanning for named devices, device selection, and optional automatic connection
+* 26 four-target game modes with configurable players and rounds, including a solo guest mode
 * Live timing, cumulative rankings, and per-round interval views
 
 ### Touchscreen Interface
@@ -41,15 +41,15 @@ HMSoft is firmware for the Arduino Nano ESP32 that connects to a four-target uni
 
 ---
 
-## Mode 01
+## Game Rules and Timing
 
-The first hit on each target advances the score. Each player completes one passage per round by hitting all four targets. The timers apply to that player's passage.
+Each player completes one passage per round by hitting all four targets. Free-order play accepts the first hit on each target. Ordered play requires the selected sequence. The timers apply to that player's passage.
 
 - **Total time** starts when the passage begins, updates every 100 ms, and freezes on the hit that completes the passage.
 - **Latest interval** measures the time between the two most recent hits, including hits on targets already counted.
 - **Distinct-target interval** measures the time between the two most recent hits that advanced the score.
 
-Both modes support up to 310 passages per game, calculated as players multiplied by rounds. HMSoft divides up to 4,096 saved all-hit intervals across the passages and reduces the allowance when needed to fit the game in an empty 64 KiB archive. When a passage reaches its limit, the live interval keeps updating and the passage details show **All hits (partial)**. The recording limit does not affect the total time or first-hit intervals.
+All modes support up to nine rounds and 310 passages per game, calculated as players multiplied by rounds. HMSoft divides up to 4,096 saved all-hit intervals across the passages and reduces the allowance when needed to fit the game in an empty 64 KiB archive. When a passage reaches its limit, the live interval keeps updating and the passage details show **All hits (partial)**. The recording limit does not affect the total time or first-hit intervals.
 
 If the BLE link drops or a target notification is lost or incomplete, the game screen displays **Latest interval (BLE interrupted)**. Each interval waits for two fresh events of its own type. The total timer continues and the saved passage is marked **All hits (partial)**.
 
@@ -63,17 +63,46 @@ The BLE service reassembles message fragments from characteristic `FFE1`. A targ
 
 ---
 
-## Mode 02
+## Game Modes
 
-On the **Play** setup screen, tap the mode button to select **Mode 02**. Hit the targets in order **1 → 2 → 3 → 4**. The next required target is highlighted in blue. A hit out of order is recorded in the all-hit timing series and leaves the target sequence unchanged.
+On the **Play** setup screen, use the arrows beside the mode number to cycle through modes 01 to 26 in either direction. The selected fixed sequence appears below the controls. In ordered modes, the next required target is highlighted in blue. An out-of-order hit is recorded in the all-hit timing series and leaves the target sequence unchanged.
 
-Mode 02 uses the same player, round, timing, and results controls. Completed games are saved with mode identifier `02`.
+| Mode | Target sequence | Notes |
+|:---:|:---|:---|
+| `01` | Free order | Special mode |
+| `02` | 1 → 2 → 3 → 4 | Ascending order |
+| `03` | 1 → 2 → 4 → 3 |  |
+| `04` | 1 → 3 → 2 → 4 |  |
+| `05` | 1 → 3 → 4 → 2 |  |
+| `06` | 1 → 4 → 2 → 3 |  |
+| `07` | 1 → 4 → 3 → 2 |  |
+| `08` | 2 → 1 → 3 → 4 |  |
+| `09` | 2 → 1 → 4 → 3 |  |
+| `10` | 2 → 3 → 1 → 4 |  |
+| `11` | 2 → 3 → 4 → 1 | Reverse of mode `07` |
+| `12` | 2 → 4 → 1 → 3 |  |
+| `13` | 2 → 4 → 3 → 1 | Reverse of mode `05` |
+| `14` | 3 → 1 → 2 → 4 |  |
+| `15` | 3 → 1 → 4 → 2 | Reverse of mode `12` |
+| `16` | 3 → 2 → 1 → 4 |  |
+| `17` | 3 → 2 → 4 → 1 | Reverse of mode `06` |
+| `18` | 3 → 4 → 1 → 2 | Reverse of mode `09` |
+| `19` | 3 → 4 → 2 → 1 | Reverse of mode `03` |
+| `20` | 4 → 1 → 2 → 3 | Reverse of mode `16` |
+| `21` | 4 → 1 → 3 → 2 | Reverse of mode `10` |
+| `22` | 4 → 2 → 1 → 3 | Reverse of mode `14` |
+| `23` | 4 → 2 → 3 → 1 | Reverse of mode `04` |
+| `24` | 4 → 3 → 1 → 2 | Reverse of mode `08` |
+| `25` | 4 → 3 → 2 → 1 | Descending order, reverse of mode `02` |
+| `26` | Random order | Randomly selects one sequence from modes `02`–`25` |
+
+Mode 26 draws one of the 24 fixed sequences at the start of each game and uses it for all players and rounds. Play again performs another draw. The results and archived history identify the selected random sequence.
 
 ---
 
 ## Storage
 
-The home screen opens separate **Players and stats** and **Weapons** pages. Players are sorted by last name, then first name. Tap a player to view completed rounds, archived passages, and the best time for each mode. From that page, **History** lists archived passages from newest to oldest, with their game mode. Tap a passage to see its two interval series.
+The home screen opens separate **Players and stats** and **Weapons** pages. Players are sorted by last name, then first name. Tap a player to view completed rounds, archived passages, and the best time for each mode. Use the arrows beside the best-time rows to browse pairs of modes in either direction. From that page, **History** lists archived passages from newest to oldest, with their game mode. Tap a passage to see its two interval series.
 
 Both catalogues offer **Add** and **Delete**. Tap **Edit** on a player's statistics page to update their name or nickname. Tap a weapon entry to edit its name, optional **Max shots**, or optional **Energy (J)**. Energy accepts up to three decimal places. Deletion requires selecting and confirming an entry.
 
@@ -85,7 +114,7 @@ If a data file is unreadable, remove the SD card with HMSoft powered off. Keep a
 |---|---|---|
 | `players.json` | `players` array with unique IDs, names, nicknames, and completed-round counters. | 16 KiB and 64 active players |
 | `weapons.json` | `weapons` array with `name`, optional `max_shots`, optional `energy_j` in joules, and a completed-round counter. | 16 KiB |
-| `games.json` | `games` array with the game mode and optional weapon name. Each passage stores the player ID, round, total time, and both interval series in milliseconds. | 64 KiB |
+| `games.json` | `games` array with the game mode, the drawn sequence for Mode 26, and optional weapon name. Each passage stores the player ID, round, total time, and both interval series in milliseconds. | 64 KiB |
 
 Example `players.json`
 
@@ -102,7 +131,7 @@ Each name field accepts up to 63 UTF-8 bytes. At least one of `firstname` and `l
 
 Despite its historical name, `count_game_played` counts completed rounds. At the end of a round, each registered player and the selected equipment entry receive one increment. These counters are stored in the catalogue files. Clearing the game archive alone preserves them.
 
-Archived games without a mode identifier are displayed as Mode 01. Archived passages with player ID `0` use the `guest` flag to distinguish guests from registered players with that ID. Earlier ID `0` entries without the flag are treated as guest passages.
+Archived games without a mode identifier are displayed as Mode 01. Random games store `mode: "26"` and the drawn fixed mode under `sequence_mode`. Archived passages with player ID `0` use the `guest` flag to distinguish guests from registered players with that ID. Earlier ID `0` entries without the flag are treated as guest passages.
 
 **Clear history** empties the game archive and removes its `.bak` copy while preserving both catalogue counters. **Clear all statistics** empties the game archive and zeroes both catalogue counters, then removes any `.bak` and `.tmp` files for the three data files.
 
@@ -148,19 +177,19 @@ Headers are in `include/`, and their implementations are in `src/`.
 |---|---|
 | [src/HMSoft.cpp](src/HMSoft.cpp) | Firmware setup and main loop coordination. |
 | [core/boot](src/core/boot.cpp) | Startup sequence. |
-| [core/game](src/core/game.cpp), [games/01](src/games/01.cpp), [games/02](src/games/02.cpp) | Shared target state and rules for both game modes. |
+| [core/game](src/core/game.cpp), [games/freeOrder](src/games/freeOrder.cpp), [games/ordered](src/games/ordered.cpp), [services/gameMode](src/services/gameMode.cpp) | Shared target state, free-order and fixed-sequence rules, and the mode catalogue. |
 | [services/bluetooth](src/services/bluetooth.cpp) | BLE scanning, connection, and notification handling. |
 | [services/wifi](src/services/wifi.cpp), [services/update](src/services/update.cpp) | Wi-Fi connection and HTTPS firmware updates. |
 | [services/gameplay](src/services/gameplay.cpp) | Game lifecycle, progress, and timing. |
 | [services/display](src/services/display.cpp) | TFT initialization, touch input, and refresh coordination. |
 | [screens/main](src/screens/main.cpp) | Shared game screen and button hit areas. |
 | [screens/home](src/screens/home.cpp) | Home navigation and Bluetooth connection controls. |
-| [screens/gameSelection](src/screens/gameSelection.cpp) | Player order, round count, and equipment selection. |
+| [screens/gameSelection](src/screens/gameSelection.cpp) | Game mode, player order, round count, and equipment selection. |
 | [screens/gameResults](src/screens/gameResults.cpp), [screens/playerHistory](src/screens/playerHistory.cpp) | End-of-game ranking, round details, and archived passages. |
 | [screens/passageIntervals](src/screens/passageIntervals.cpp) | Shared view of all-hit and first-hit intervals, used in game results and player history. |
 | [screens/players](src/screens/players.cpp), [screens/weapons](src/screens/weapons.cpp) | Player and equipment catalogues. |
 | [screens/playerEditor](src/screens/playerEditor.cpp), [screens/removeEntry](src/screens/removeEntry.cpp) | Catalogue entry forms and deletion confirmation. |
-| [screens/settings](src/screens/settings.cpp) | Automatic BLE connection, calibration, and SD card controls. |
+| [screens/settings](src/screens/settings.cpp) | Bluetooth and Wi-Fi settings, calibration, SD card controls, and firmware updates. |
 | [screens/targetTest](src/screens/targetTest.cpp) | Individual target hit counts and rearm status. |
 | [screens/bluetooth](src/screens/bluetooth.cpp) | Bluetooth scan results and device selection on the touchscreen. |
 | [services/settings](src/services/settings.cpp), [database/nvs](src/database/nvs.cpp) | Application settings and non-volatile storage. |
@@ -180,7 +209,7 @@ Headers are in `include/`, and their implementations are in `src/`.
 
 ### Supported Display
 
-* MSP4021 touchscreen with a 480 ? 320 landscape interface
+* MSP4021 touchscreen with a 480 x 320 landscape interface
 
 ### Supported SD Reader
 
@@ -220,7 +249,7 @@ The project uses compile-time settings in [platformio.ini](platformio.ini).
 
 ```ini
 -D COUNT_TARGET=4
--D PROJECT_VERSION="1.0.0"
+-D PROJECT_VERSION="1.1.0"
 -D DL_FIRMWARE="https://github.com/DeathManOne/HMSoft-BadaBang/releases/latest/download/firmware.bin"
 -D DL_FIRMWARE_MANIFEST="https://github.com/DeathManOne/HMSoft-BadaBang/releases/latest/download/update.json"
 -D SD_CS=4
@@ -249,10 +278,10 @@ The [Basic sketch](examples/Basic/Basic.ino) shows how to call `HMSoft::setup()`
 
 ### Connect and Play
 
-1. If no calibration is stored, the touchscreen starts calibration automatically. Tap each point as it appears. The calibration is saved in non-volatile storage (NVS).
+1. If no valid calibration is stored, the touchscreen starts calibration automatically. Tap each point as it appears. The calibration is saved in non-volatile storage (NVS). An incomplete calibration save triggers recalibration at startup.
 2. Turn on the HMSoft target unit. From the home screen, tap **Connect Bluetooth** to scan. Use **Next** to browse the results and **Connect** to select HMSoft. Once connected, the home screen offers **Disconnect Bluetooth**.
    HMSoft confirms the subscription to the target characteristic `FFE1` before saving the device or allowing play. The home screen shows **Target signal received** after the first valid hit message on that connection.
-3. Tap **Play**, then use the mode button to choose **Mode 01** or **Mode 02**. Set the number of players and rounds, then select the players in the order they will play. Solo play offers **Guest**. Use the weapon selector to choose a catalogue entry or **No weapon**.
+3. Tap **Play**, then use the mode selection arrows to choose a mode from **01** to **26**. Set the number of players and rounds, then select the players in the order they will play. Solo play offers **Guest**. Use the weapon selector to choose a catalogue entry or **No weapon**.
 4. Tap **Continue**, then **Start**. Use **Next player** between players and **Next round** after everyone has played.
 
 ### Settings

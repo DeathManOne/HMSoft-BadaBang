@@ -57,6 +57,12 @@ namespace {
     constexpr Cell PREVIOUS_WEAPON{BOTTOM_ACTION.x, WEAPON_Y, CONTROL_WIDTH, WEAPON_HEIGHT};
     constexpr Cell NEXT_WEAPON{RIGHT_CONTROL_X, WEAPON_Y, CONTROL_WIDTH, WEAPON_HEIGHT};
     constexpr Cell MODE{24, 20, 248, 40};
+    constexpr Cell PREVIOUS_MODE{MODE.x, MODE.y, CONTROL_WIDTH, MODE.height};
+    constexpr Cell NEXT_MODE{MODE.x + MODE.width - CONTROL_WIDTH, MODE.y, CONTROL_WIDTH, MODE.height};
+    constexpr Cell MODE_LABEL{
+        PREVIOUS_MODE.x + PREVIOUS_MODE.width + SELECTION_GAP, MODE.y,
+        MODE.width - 2 * (CONTROL_WIDTH + SELECTION_GAP), MODE.height
+    };
 
     void drawCount(ST7796S::MSP4021& tft, uint16_t background, const Cell& fewer, const Cell& more,
                    unsigned count) {
@@ -90,22 +96,30 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
     tft.setTextColor(screens::palette::text(tft));
     if (fullRedraw) {
         tft.fillScreen(background);
+        tft.setFont(ST7796S::DejaVuSans_Bold_24);
+        drawButton(tft, PREVIOUS_MODE, tile, "<");
+        drawButton(tft, NEXT_MODE, tile, ">");
     }
     if (fullRedraw || mode != previousMode) {
         char label[24];
-        std::snprintf(label, sizeof(label), "Mode %s  >", services::gameplay::modeCode(mode));
+        std::snprintf(label, sizeof(label), "Mode %s", services::gameplay::modeCode(mode));
         tft.setFont(ST7796S::DejaVuSans_Bold_24);
-        drawButton(tft, MODE, tile, label);
+        tft.rectFill(MODE_LABEL.x, MODE_LABEL.y, MODE_LABEL.width, MODE_LABEL.height, background);
+        tft.textCenter(MODE_LABEL.x, MODE_LABEL.y, MODE_LABEL.width, MODE_LABEL.height, label);
         tft.setFont(ST7796S::DejaVuSans_16);
         const auto& footer = catalogLayout::ACTION_FOOTER;
         tft.rectFill(footer.x, footer.y, footer.width, footer.height, background);
-        static const std::string orderedTargets = [] {
-            std::string order = "Target order: 1";
-            for (int target = 2; target <= COUNT_TARGET; ++target) { order += " > " + std::to_string(target); }
-            return order;
-        }();
-        tft.textCenter(footer.x, footer.y, footer.width, footer.height, mode == services::gameplay::Mode::Ordered
-            ? orderedTargets.c_str() : "Hit targets in any order");
+        const auto* sequence = services::gameplay::modeDefinition(mode).sequence;
+        std::string description = mode == services::gameplay::Mode::Random
+            ? "Random target order" : "Hit targets in any order";
+        if (sequence) {
+            description = "Target order: ";
+            for (const char* target = sequence; *target; ++target) {
+                if (target != sequence) { description += " > "; }
+                description += *target;
+            }
+        }
+        tft.textCenter(footer.x, footer.y, footer.width, footer.height, description.c_str());
     }
     tft.setFont(ST7796S::DejaVuSans_16);
     const bool canRemoveRound = rounds > 1;
@@ -164,7 +178,8 @@ void screens::GameSelection::draw(ST7796S::MSP4021& tft, unsigned rounds, unsign
 
 screens::GameSelection::Action screens::GameSelection::handleTouch(int x, int y) const {
     if (headerButton::contains(x, y)) { return Action::Back; }
-    if (MODE.contains(x, y)) { return Action::ChangeMode; }
+    if (PREVIOUS_MODE.contains(x, y)) { return Action::PreviousMode; }
+    if (NEXT_MODE.contains(x, y)) { return Action::NextMode; }
     if (previousCanSelectWeapon) {
         if (PREVIOUS_WEAPON.contains(x, y)) { return Action::PreviousWeapon; }
         if (NEXT_WEAPON.contains(x, y)) { return Action::NextWeapon; }

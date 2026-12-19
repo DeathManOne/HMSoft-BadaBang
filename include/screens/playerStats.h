@@ -38,6 +38,13 @@ namespace screens {
         uint64_t rounds       = 0;
         database::games::PlayerStats stats;
         bool historyAvailable = false;
+        std::size_t modePage = 0; /**< Zero-based page of two mode-specific best times. */
+
+        /**
+         * @brief Draws the two best-time rows for the current mode page.
+         * @param tft Display used to render the time values.
+         */
+        void drawModeTimes(ST7796S::MSP4021& tft) const;
     public:
         /**
          * @brief Loads the player details and looks up their archived timings.
@@ -46,10 +53,18 @@ namespace screens {
         void open(const database::players::Player& player);
 
         /**
-         * @brief Draws the saved round count, the best time for each mode, and the overall archive average.
+         * @brief Draws the saved round count, the current page of mode-specific best times, and the overall archive average.
          * @param tft Initialized display instance.
          */
         void draw(ST7796S::MSP4021& tft) const;
+
+        /**
+         * @brief Navigates the best-time pages when either mode arrow is touched.
+         * @param tft Display used to refresh the best-time rows.
+         * @param x Horizontal touch coordinate in pixels.
+         * @param y Vertical touch coordinate in pixels.
+         */
+        void handleModeTouch(ST7796S::MSP4021& tft, int x, int y);
 
         /**
          * @param x Horizontal coordinate in pixels.

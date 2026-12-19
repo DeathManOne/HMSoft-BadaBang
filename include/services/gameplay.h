@@ -126,6 +126,7 @@ namespace services::gameplay {
     /** @brief Progress and timing values for the current or most recently completed passage. */
     struct Snapshot {
         Mode mode = Mode::FreeOrder;      /**< Rules for the current or most recently completed passage. */
+        Mode sequenceMode = Mode::FreeOrder; /**< Drawn sequence for Mode 26, or the selected mode before a draw or in other modes. */
         std::string playerName;           /**< Registered player's display name, or empty for a guest. */
         std::string weaponName;           /**< Selected catalogue label, or empty when there is no selection. */
         unsigned round           = 1;     /**< One-based current round. */
